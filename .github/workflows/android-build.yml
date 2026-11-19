@@ -79,10 +79,10 @@ jobs:
           mkdir -p "android/app/src/main/jniLibs/$ANDROID_ABI"
           cp "$library" "android/app/src/main/jniLibs/$ANDROID_ABI/libteus_lab.so"
       - name: Build APK
-        run: gradle --no-daemon --project-dir android :app:assembleRelease
+        run: gradle --no-daemon --project-dir android :app:assembleDebug
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: teus-lab-android-${{ inputs.target }}${{ inputs.no_shadow_maps && '-no-shadows' || '' }}
-          path: android/app/build/outputs/apk/release/app-release-unsigned.apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error

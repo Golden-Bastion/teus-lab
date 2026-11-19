@@ -19,7 +19,7 @@ cargo clippy --all-targets -- -D warnings
 
 ## Android
 
-The Android project is under `android/`. The Android APK workflow can produce ARM64 and x86_64 APKs and exposes a `no_shadow_maps` switch. The activity copies `data/assets/` into app-private storage before Bevy starts; the native prototype reads from that copy.
+The Android project is under `android/`. The Android APK workflow produces installable debug-signed APKs for ARM64 and x86_64 and exposes a `no_shadow_maps` switch. The activity copies `data/assets/` into app-private storage before Bevy starts; the native prototype reads from that copy.
 
 Use the **Android APK** workflow's `workflow_dispatch` action to choose the ABI and shadow-map variant.
 
