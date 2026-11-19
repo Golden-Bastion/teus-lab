@@ -171,7 +171,7 @@ jobs:
         with:
           toolchain: stable
           cache: true
-          cache-shared-key: desktop-${{ inputs.target }}-${{ inputs.no_shadow_maps }}
+          cache-shared-key: desktop-${{ inputs.target }}
           cache-save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Install Linux graphics dependencies
