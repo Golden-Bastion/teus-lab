@@ -52,7 +52,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.ref }}
           repository: ${{ github.event.pull_request.head.repo.full_name }}
           fetch-depth: 0
-          token: ${{ secrets.SYNC_PUSH_TOKEN }}
+          token: ${{ secrets.SYNC_PUSH_TOKEN || github.token }}
 
       - name: Set up Rust
         uses: actions-rust-lang/setup-rust-toolchain@v1.17.0
