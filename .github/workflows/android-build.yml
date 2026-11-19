@@ -66,7 +66,7 @@ jobs:
         with:
           toolchain: stable
           cache: true
-          cache-shared-key: android-${{ inputs.target }}-${{ inputs.no_shadow_maps }}
+          cache-shared-key: android-${{ inputs.target }}
           cache-save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Set up Gradle
