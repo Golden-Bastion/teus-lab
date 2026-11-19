@@ -27,53 +27,100 @@ on:
         default: false
         type: boolean
 
+concurrency:
+  group: teus-lab-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  checks:
-    name: Format, test, and lint
+  format:
+    name: Format PR branch
+    if: github.event_name == 'pull_request' && github.actor != 'github-actions[bot]' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      changed: ${{ steps.format.outputs.changed }}
+      commit_sha: ${{ steps.format.outputs.commit_sha }}
+
     steps:
-      - uses: actions/checkout@v7.0.1
+      - name: Checkout PR branch
+        uses: actions/checkout@v7.0.1
         with:
-          repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
-          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
-      - uses: actions-rust-lang/setup-rust-toolchain@v1.17.0
+          ref: ${{ github.event.pull_request.head.ref }}
+          repository: ${{ github.event.pull_request.head.repo.full_name }}
+          fetch-depth: 0
+          token: ${{ secrets.SYNC_PUSH_TOKEN || github.token }}
+
+      - name: Set up Rust
+        uses: actions-rust-lang/setup-rust-toolchain@v1.17.0
         with:
           toolchain: stable
-          cache: true
-      - name: Install Linux graphics dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install --yes libasound2-dev libudev-dev libxkbcommon-dev libx11-dev libxi-dev libxcursor-dev libxrandr-dev libxinerama-dev libxkbcommon-x11-dev libgl1-mesa-dev
-      - name: Format and commit changes when needed
+          cache: false
+
+      - name: Format source
+        id: format
+        shell: bash
         env:
-          SOURCE_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
-          TARGET_BRANCH: ${{ github.event.pull_request.head.ref || github.ref_name }}
+          HEAD_BRANCH: ${{ github.event.pull_request.head.ref }}
+          ORIGINAL_SHA: ${{ github.event.pull_request.head.sha }}
+          PUSH_TOKEN: ${{ secrets.SYNC_PUSH_TOKEN }}
         run: |
           set -euo pipefail
-          cargo fmt --all
+
+          echo '=== cargo fmt --all ==='
+          cargo fmt --all -v
 
           if git diff --quiet; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "commit_sha=$ORIGINAL_SHA" >> "$GITHUB_OUTPUT"
             echo "Formatting is already clean."
             exit 0
           fi
 
-          if [[ "$SOURCE_REPOSITORY" != "$GITHUB_REPOSITORY" ]]; then
-            echo "::error::Formatting changes were found on a fork. CI cannot push formatting commits to a fork."
+          if [[ -z "$PUSH_TOKEN" ]]; then
+            echo "::error::SYNC_PUSH_TOKEN must be configured to commit formatting changes and trigger a fresh PR CI run."
             exit 1
           fi
 
-          git config user.name "rightward"
-          git config user.email "ninja.notleft@proton.me"
-          git add -u
-          git commit -m "Apply rustfmt"
-          git push origin "HEAD:$TARGET_BRANCH"
+          git config user.email "110196116+right-ward@users.noreply.github.com"
+          git config user.name "right-ward"
+          git add --all
+          git commit -m "refactor: cargo-fmt"
+          git push origin "HEAD:$HEAD_BRANCH"
+
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+          echo "commit_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  checks:
+    name: Test and lint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v7.0.1
+        with:
+          repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+
+      - uses: actions-rust-lang/setup-rust-toolchain@v1.17.0
+        with:
+          toolchain: stable
+          cache: true
+
+      - name: Install Linux graphics dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes libasound2-dev libudev-dev libxkbcommon-dev libx11-dev libxi-dev libxcursor-dev libxrandr-dev libxinerama-dev libxkbcommon-x11-dev libgl1-mesa-dev
+
       - name: Run tests with shadows
         run: cargo test --no-fail-fast
+
       - name: Run tests without shadows
         run: cargo test --no-fail-fast --features no-shadow-maps
+
       - name: Run Clippy
         run: cargo clippy --all-targets -- -D warnings
 
@@ -82,10 +129,11 @@ jobs:
     if: github.event_name == 'workflow_dispatch'
     runs-on: ${{ inputs.target == 'windows-x86_64' && 'windows-latest' || inputs.target == 'macos-aarch64' && 'macos-14' || 'ubuntu-latest' }}
     steps:
-      - uses: actions/checkout@v7.0.1
+      - name: Checkout source
+        uses: actions/checkout@v7.0.1
         with:
           repository: ${{ github.repository }}
-          ref: ${{ github.ref_name }}
+          ref: ${{ github.ref }}
       - uses: actions-rust-lang/setup-rust-toolchain@v1.17.0
         with:
           toolchain: stable

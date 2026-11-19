@@ -21,8 +21,9 @@ This repository is an isolated graphics experimentation environment for The Ever
 ## Validation
 
 - CI runs formatting, tests, Clippy, desktop builds, and Android APK builds.
-- The CI formatting step runs `cargo fmt --all` and commits any resulting tracked-file changes to the triggering branch when that branch belongs to this repository.
-- Formatting commits use the project owner's Git identity; fork pull requests are not pushed to.
+- For same-repository pull requests, a dedicated formatting job runs `cargo fmt --all`, commits any resulting tracked-file changes to the PR source branch, and pushes with `SYNC_PUSH_TOKEN` so the PR synchronization event starts a fresh CI run against the formatted commit.
+- Fork pull requests are not modified by automation.
+- Formatting commits use the project owner's GitHub identity.
 - Do not claim Android runtime support solely because an APK compiles or packages.
 - Do not claim performance improvements without measurements on representative hardware.
 
