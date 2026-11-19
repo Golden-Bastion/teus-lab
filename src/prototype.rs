@@ -234,8 +234,12 @@ fn setup(
 fn load_spatial_image(images: &mut Assets<Image>, reference: &str) -> Handle<Image> {
     let path = resolve_asset_path(reference)
         .unwrap_or_else(|error| panic!("Could not resolve spatial lab image {reference}: {error}"));
-    let bytes = fs::read(&path)
-        .unwrap_or_else(|error| panic!("Could not read spatial lab image {}: {error}", path.display()));
+    let bytes = fs::read(&path).unwrap_or_else(|error| {
+        panic!(
+            "Could not read spatial lab image {}: {error}",
+            path.display()
+        )
+    });
     let mut image = Image::from_buffer(
         &bytes,
         ImageType::Extension("png"),
@@ -244,7 +248,12 @@ fn load_spatial_image(images: &mut Assets<Image>, reference: &str) -> Handle<Ima
         ImageSampler::nearest(),
         RenderAssetUsages::default(),
     )
-    .unwrap_or_else(|error| panic!("Could not decode spatial lab image {}: {error}", path.display()));
+    .unwrap_or_else(|error| {
+        panic!(
+            "Could not decode spatial lab image {}: {error}",
+            path.display()
+        )
+    });
     image.sampler = ImageSampler::nearest();
     images.add(image)
 }
