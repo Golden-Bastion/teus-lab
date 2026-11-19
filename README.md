@@ -1,2 +1,37 @@
-# teus-lab
-A place to test and work on prototype ideas for The Ever-Unfolding Saga
+# TEUS Lab
+
+A private, standalone environment for graphics experiments supporting **The Ever-Unfolding Saga**. Rendering prototypes live here until their technical feasibility and visual direction have been demonstrated. Nothing in this repository is a production game build or a dependency of TEUS.
+
+## Current experiment
+
+The Bevy 0.20 spatial-renderer scene tests a three-quarter orthographic camera, textured 3D ground, depth-tested pixel-art planes, crossing animated actors, wall top/faces, an overhanging table proxy, a tree proxy, directional lighting, shadows, and tonemapping.
+
+The scene is independent of TEUS gameplay, UI, navigation, mod management, and save data. Its images are local copies under `data/assets/spatial/`; its image loader does not import TEUS code.
+
+## Run on desktop
+
+```sh
+cargo run
+cargo run --features no-shadow-maps
+cargo test
+cargo clippy --all-targets -- -D warnings
+```
+
+## Android
+
+The Android project is under `android/`. The Android APK workflow can produce ARM64 and x86_64 APKs and exposes a `no_shadow_maps` switch. The activity copies `data/assets/` into app-private storage before Bevy starts; the native prototype reads from that copy.
+
+Use the **Android APK** workflow's `workflow_dispatch` action to choose the ABI and shadow-map variant.
+
+## Experiment rules
+
+1. Keep this crate small and focused on rendering and platform feasibility.
+2. Do not add TEUS gameplay, save, UI, or world-simulation dependencies.
+3. Keep desktop and Android paths independently selectable.
+4. Record hardware, graphics backend, configuration, logs, results, and unresolved questions.
+5. Keep both shadow-enabled and no-shadow variants until shadow feasibility is resolved.
+6. Do not port experimental code into TEUS without an explicit integration decision.
+
+## Asset provenance and licensing
+
+The files under `data/assets/spatial/` are unmodified copies of TEUS reference art, Copyright © 2026 right-ward, licensed under **CC BY-NC-ND 4.0**. See [LICENSE-CONTENT](LICENSE-CONTENT) and the asset-folder notice. Source code is licensed under BUSL-1.1; see [LICENSE](LICENSE).

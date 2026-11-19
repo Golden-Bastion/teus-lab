@@ -1,0 +1,97 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "**/*.rs"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - ".github/workflows/**"
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Desktop target to build
+        required: true
+        default: linux-x86_64
+        type: choice
+        options:
+          - linux-x86_64
+          - windows-x86_64
+          - macos-aarch64
+      no_shadow_maps:
+        description: Build the experiment with directional-light shadow maps disabled
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Format, test, and lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions-rust-lang/setup-rust-toolchain@v1.17.0
+        with:
+          toolchain: stable
+          cache: true
+      - name: Install Linux graphics dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes libasound2-dev libudev-dev libxkbcommon-dev libx11-dev libxi-dev libxcursor-dev libxrandr-dev libxinerama-dev libxkbcommon-x11-dev libgl1-mesa-dev
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+      - name: Run tests with shadows
+        run: cargo test --no-fail-fast
+      - name: Run tests without shadows
+        run: cargo test --no-fail-fast --features no-shadow-maps
+      - name: Run Clippy
+        run: cargo clippy --all-targets -- -D warnings
+
+  desktop-build:
+    name: Desktop build
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ${{ inputs.target == 'windows-x86_64' && 'windows-latest' || inputs.target == 'macos-aarch64' && 'macos-14' || 'ubuntu-latest' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions-rust-lang/setup-rust-toolchain@v1.17.0
+        with:
+          toolchain: stable
+          cache: true
+      - name: Install Linux graphics dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes libasound2-dev libudev-dev libxkbcommon-dev libx11-dev libxi-dev libxcursor-dev libxrandr-dev libxinerama-dev libxkbcommon-x11-dev libgl1-mesa-dev
+      - name: Select target and build
+        shell: bash
+        env:
+          REQUESTED_TARGET: ${{ inputs.target }}
+          NO_SHADOW_MAPS: ${{ inputs.no_shadow_maps }}
+        run: |
+          set -euo pipefail
+          case "$REQUESTED_TARGET" in
+            linux-x86_64) target=x86_64-unknown-linux-gnu ;;
+            windows-x86_64) target=x86_64-pc-windows-msvc ;;
+            macos-aarch64) target=aarch64-apple-darwin ;;
+            *) echo "Unsupported target: $REQUESTED_TARGET"; exit 1 ;;
+          esac
+          rustup target add "$target"
+          args=(build --release --target "$target")
+          if [[ "$NO_SHADOW_MAPS" == "true" ]]; then
+            args+=(--features no-shadow-maps)
+          fi
+          cargo "${args[@]}"
+      - name: Upload desktop binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: teus-lab-${{ inputs.target }}
+          path: |
+            target/*/release/teus-lab
+            target/*/release/teus-lab.exe
+          if-no-files-found: error
