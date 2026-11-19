@@ -18,12 +18,16 @@ This repository is an isolated graphics experimentation environment for The Ever
 - Document configurations, tested hardware, graphics backend, logs, results, and unresolved questions.
 - Keep a known-good configuration available when changing rendering settings.
 
-## Validation
+## Validation and CI caching
 
 - CI runs formatting, tests, Clippy, desktop builds, and Android APK builds.
 - For same-repository pull requests, a dedicated formatting job runs `cargo fmt --all`, commits any resulting tracked-file changes to the PR source branch, and pushes with `SYNC_PUSH_TOKEN` so the PR synchronization event starts a fresh CI run against the formatted commit.
-- Fork pull requests are not modified by automation.
+- Fork pull requests are not modified by formatting automation.
 - Formatting commits use the project owner's GitHub identity.
+- The `Rust Cache Warmup` workflow populates separate shared Rust caches for tests and Clippy on main-branch changes.
+- Pull-request test and Clippy jobs reuse those main-branch caches without writing cache entries from PR branches.
+- Manual desktop builds use target- and shadow-map-specific Rust caches. Android builds use ABI- and shadow-map-specific Rust caches, plus reusable NDK and Gradle caches.
+- Keep cache keys consistent between warm-up and consumer jobs. Change the shared key when a cache layout or relevant build configuration becomes incompatible.
 - Do not claim Android runtime support solely because an APK compiles or packages.
 - Do not claim performance improvements without measurements on representative hardware.
 
