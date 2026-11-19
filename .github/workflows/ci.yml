@@ -5,8 +5,11 @@ on:
     branches: [main]
     paths:
       - "**/*.rs"
+      - "build.rs"
       - "Cargo.toml"
       - "Cargo.lock"
+      - ".cargo/**"
+      - "rust-toolchain*"
       - ".github/workflows/**"
   pull_request:
     branches: [main]
@@ -94,21 +97,25 @@ jobs:
           echo "changed=true" >> "$GITHUB_OUTPUT"
           echo "commit_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
-  checks:
-    name: Test and lint
+  test:
+    name: Test
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout source
+      - name: Checkout PR commit
         uses: actions/checkout@v7.0.1
         with:
-          repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ github.event.pull_request.head.sha }}
+          repository: ${{ github.event.pull_request.head.repo.full_name }}
           fetch-depth: 0
 
-      - uses: actions-rust-lang/setup-rust-toolchain@v1.17.0
+      - name: Set up Rust
+        uses: actions-rust-lang/setup-rust-toolchain@v1.17.0
         with:
           toolchain: stable
           cache: true
+          cache-shared-key: test
+          cache-save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Install Linux graphics dependencies
         run: |
@@ -120,6 +127,31 @@ jobs:
 
       - name: Run tests without shadows
         run: cargo test --no-fail-fast --features no-shadow-maps
+
+  clippy:
+    name: Clippy
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout PR commit
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          repository: ${{ github.event.pull_request.head.repo.full_name }}
+          fetch-depth: 0
+
+      - name: Set up Rust
+        uses: actions-rust-lang/setup-rust-toolchain@v1.17.0
+        with:
+          toolchain: stable
+          cache: true
+          cache-shared-key: clippy
+          cache-save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Install Linux graphics dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes libasound2-dev libudev-dev libxkbcommon-dev libx11-dev libxi-dev libxcursor-dev libxrandr-dev libxinerama-dev libxkbcommon-x11-dev libgl1-mesa-dev
 
       - name: Run Clippy
         run: cargo clippy --all-targets -- -D warnings
@@ -134,15 +166,20 @@ jobs:
         with:
           repository: ${{ github.repository }}
           ref: ${{ github.ref }}
-      - uses: actions-rust-lang/setup-rust-toolchain@v1.17.0
+      - name: Set up Rust
+        uses: actions-rust-lang/setup-rust-toolchain@v1.17.0
         with:
           toolchain: stable
           cache: true
+          cache-shared-key: desktop-${{ inputs.target }}-${{ inputs.no_shadow_maps }}
+          cache-save-if: ${{ github.ref == 'refs/heads/main' }}
+
       - name: Install Linux graphics dependencies
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install --yes libasound2-dev libudev-dev libxkbcommon-dev libx11-dev libxi-dev libxcursor-dev libxrandr-dev libxinerama-dev libxkbcommon-x11-dev libgl1-mesa-dev
+
       - name: Select target and build
         shell: bash
         env:
@@ -162,6 +199,7 @@ jobs:
             args+=(--features no-shadow-maps)
           fi
           cargo "${args[@]}"
+
       - name: Upload desktop binary
         uses: actions/upload-artifact@v4
         with:
