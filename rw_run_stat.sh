@@ -32,7 +32,7 @@ get_job_id () {
     local id
     for i in {1..12}; do
         id=$(gh run view "$1" --json jobs \
-            --jq '.jobs[] | select(.name | test("Android aarch64")) | .databaseId')
+            --jq '.jobs[] | select(.name | test("Android APK")) | .databaseId')
         [[ -n "$id" ]] && { echo $id; return 0; }
         printf "." >&2
         sleep 5
