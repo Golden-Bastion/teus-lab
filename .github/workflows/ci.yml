@@ -46,15 +46,6 @@ jobs:
       commit_sha: ${{ steps.format.outputs.commit_sha }}
 
     steps:
-      - name: Verify push token
-        env:
-          PUSH_TOKEN: ${{ secrets.SYNC_PUSH_TOKEN }}
-        run: |
-          if [[ -z "$PUSH_TOKEN" ]]; then
-            echo "::error::SYNC_PUSH_TOKEN must be configured for PR formatting commits and CI retriggers."
-            exit 1
-          fi
-
       - name: Checkout PR branch
         uses: actions/checkout@v7.0.1
         with:
@@ -75,6 +66,7 @@ jobs:
         env:
           HEAD_BRANCH: ${{ github.event.pull_request.head.ref }}
           ORIGINAL_SHA: ${{ github.event.pull_request.head.sha }}
+          PUSH_TOKEN: ${{ secrets.SYNC_PUSH_TOKEN }}
         run: |
           set -euo pipefail
 
@@ -86,6 +78,11 @@ jobs:
             echo "commit_sha=$ORIGINAL_SHA" >> "$GITHUB_OUTPUT"
             echo "Formatting is already clean."
             exit 0
+          fi
+
+          if [[ -z "$PUSH_TOKEN" ]]; then
+            echo "::error::SYNC_PUSH_TOKEN must be configured to commit formatting changes and trigger a fresh PR CI run."
+            exit 1
           fi
 
           git config user.email "110196116+right-ward@users.noreply.github.com"
