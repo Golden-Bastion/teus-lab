@@ -23,6 +23,12 @@ The Android project is under `android/`. The Android APK workflow produces insta
 
 Use the **Android APK** workflow's `workflow_dispatch` action to choose the ABI and shadow-map variant.
 
+## CI and build caches
+
+Pushes to `main` that change Rust sources, Cargo configuration, or workflows run the **Rust Cache Warmup** workflow. It warms separate Cargo caches for tests and Clippy; pull-request checks reuse those caches without writing to them.
+
+Manual desktop builds keep reusable Rust caches per target. Android builds keep reusable Rust caches per ABI, as well as cached Android NDK and Gradle state. The first build for a desktop target or Android ABI populates its cache; later builds can reuse it.
+
 ## Experiment rules
 
 1. Keep this crate small and focused on rendering and platform feasibility.
