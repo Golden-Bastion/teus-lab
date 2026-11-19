@@ -28,7 +28,7 @@ on:
         type: boolean
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   checks:
@@ -36,6 +36,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
+        with:
+          repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
       - uses: actions-rust-lang/setup-rust-toolchain@v1.17.0
         with:
           toolchain: stable
@@ -44,8 +47,29 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install --yes libasound2-dev libudev-dev libxkbcommon-dev libx11-dev libxi-dev libxcursor-dev libxrandr-dev libxinerama-dev libxkbcommon-x11-dev libgl1-mesa-dev
-      - name: Check formatting
-        run: cargo fmt --all -- --check
+      - name: Format and commit changes when needed
+        env:
+          SOURCE_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+          TARGET_BRANCH: ${{ github.event.pull_request.head.ref || github.ref_name }}
+        run: |
+          set -euo pipefail
+          cargo fmt --all
+
+          if git diff --quiet; then
+            echo "Formatting is already clean."
+            exit 0
+          fi
+
+          if [[ "$SOURCE_REPOSITORY" != "$GITHUB_REPOSITORY" ]]; then
+            echo "::error::Formatting changes were found on a fork. CI cannot push formatting commits to a fork."
+            exit 1
+          fi
+
+          git config user.name "rightward"
+          git config user.email "ninja.notleft@proton.me"
+          git add -u
+          git commit -m "Apply rustfmt"
+          git push origin "HEAD:$TARGET_BRANCH"
       - name: Run tests with shadows
         run: cargo test --no-fail-fast
       - name: Run tests without shadows
@@ -59,6 +83,9 @@ jobs:
     runs-on: ${{ inputs.target == 'windows-x86_64' && 'windows-latest' || inputs.target == 'macos-aarch64' && 'macos-14' || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v7.0.1
+        with:
+          repository: ${{ github.repository }}
+          ref: ${{ github.ref_name }}
       - uses: actions-rust-lang/setup-rust-toolchain@v1.17.0
         with:
           toolchain: stable
