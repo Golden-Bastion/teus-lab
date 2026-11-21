@@ -26,7 +26,7 @@ This repository is an isolated graphics experimentation environment for The Ever
 - Formatting commits use the project owner's GitHub identity.
 - The `Rust Cache Warmup` workflow populates separate shared Rust caches for tests and Clippy on main-branch changes.
 - Pull-request test and Clippy jobs reuse those main-branch caches without writing cache entries from PR branches.
-- Manual desktop builds use target-specific Rust caches. Android builds use ABI-specific Rust caches, plus reusable NDK and Gradle caches.
+- Manual desktop builds use target-specific Rust caches. Android builds use ABI-specific Rust caches, a reusable NDK cache, and a Gradle dependency cache. The Android workflow provisions its pinned Gradle distribution with `setup-gradle` and caches only `~/.gradle/caches`; it saves that dependency cache only after a successful APK build on `main`. The project invokes the provisioned Gradle executable directly and does not use a Gradle Wrapper.
 - Keep cache keys consistent between warm-up and consumer jobs. Change the shared key when a cache layout or relevant build configuration becomes incompatible.
 - Do not claim Android runtime support solely because an APK compiles or packages.
 - Do not claim performance improvements without measurements on representative hardware.

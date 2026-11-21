@@ -69,13 +69,6 @@ jobs:
           cache-shared-key: android-${{ inputs.target }}
           cache-save-if: ${{ github.ref == 'refs/heads/main' }}
 
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v6
-        with:
-          gradle-version: "9.6.0"
-          cache-provider: basic
-          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
-
       - name: Build Android native library
         shell: bash
         env:
@@ -110,8 +103,30 @@ jobs:
           mkdir -p "android/app/src/main/jniLibs/$ANDROID_ABI"
           cp "$library" "android/app/src/main/jniLibs/$ANDROID_ABI/libteus_lab.so"
 
+      - name: Restore Gradle dependency cache
+        id: gradle-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.gradle/caches
+          key: gradle-dependencies-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/**/*.gradle*', 'android/**/gradle.properties', 'android/gradle/**/*.toml') }}
+          restore-keys: |
+            gradle-dependencies-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: "9.6.0"
+          cache-provider: external
+
       - name: Build APK
         run: gradle --no-daemon --project-dir android :app:assembleDebug
+
+      - name: Save Gradle dependency cache
+        if: success() && github.ref == 'refs/heads/main' && steps.gradle-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.gradle/caches
+          key: gradle-dependencies-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/**/*.gradle*', 'android/**/gradle.properties', 'android/gradle/**/*.toml') }}
 
       - name: Upload APK
         uses: actions/upload-artifact@v4

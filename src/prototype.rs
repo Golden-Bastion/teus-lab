@@ -272,8 +272,12 @@ fn resolve_asset_path(reference: &str) -> Result<PathBuf, String> {
         let app = bevy::android::ANDROID_APP
             .get()
             .ok_or_else(|| "Android Activity is unavailable".to_string())?;
-        let vm = unsafe { jni::JavaVM::from_raw(app.vm_as_ptr().cast()) }
-            .map_err(|error| format!("could not attach to Android VM: {error}"))?;
+        let vm_ptr = app.vm_as_ptr().cast::<jni::sys::JavaVM>();
+        if vm_ptr.is_null() {
+            return Err("Android Activity did not provide a Java VM".to_string());
+        }
+        // Bevy supplies the live VM pointer; jni 0.22 returns JavaVM directly.
+        let vm = unsafe { jni::vm::JavaVM::from_raw(vm_ptr) };
         let root = vm
             .attach_current_thread(|env| -> jni::errors::Result<Option<String>> {
                 let raw_activity = app.activity_as_ptr() as jni::sys::jobject;
