@@ -9,7 +9,7 @@ git pull
 if [[ $NO_CHECKS -eq 1 ]]; then
     echo "skipping checks"
 else
-    gh pr checks --watch -i 5
+    gh pr checks --watch -i 5 --fail-fast
 fi
 
 if [[ "$?" == 0 ]]; then
