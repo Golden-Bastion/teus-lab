@@ -105,7 +105,7 @@ jobs:
 
       - name: Restore Gradle dependency cache
         id: gradle-cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: ~/.gradle/caches
           key: gradle-dependencies-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/**/*.gradle*', 'android/**/gradle.properties', 'android/gradle/**/*.toml') }}
