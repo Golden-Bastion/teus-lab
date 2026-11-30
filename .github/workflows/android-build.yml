@@ -52,7 +52,7 @@ jobs:
 
       - name: Cache Android NDK
         id: ndk-cache
-        uses: actions/cache@v4
+        uses: actions/cache@v7
         with:
           path: ${{ steps.android-sdk.outputs.ndk_path }}
           key: android-ndk-28.2.13676358-${{ runner.os }}
@@ -105,7 +105,7 @@ jobs:
 
       - name: Restore Gradle dependency cache
         id: gradle-cache
-        uses: actions/cache/restore@v6
+        uses: actions/cache/restore@v7
         with:
           path: ~/.gradle/caches
           key: gradle-dependencies-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/**/*.gradle*', 'android/**/gradle.properties', 'android/gradle/**/*.toml') }}
@@ -123,13 +123,13 @@ jobs:
 
       - name: Save Gradle dependency cache
         if: success() && github.ref == 'refs/heads/main' && steps.gradle-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v7
         with:
           path: ~/.gradle/caches
           key: gradle-dependencies-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/**/*.gradle*', 'android/**/gradle.properties', 'android/gradle/**/*.toml') }}
 
       - name: Upload APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7.0.1
         with:
           name: teus-lab-android-${{ inputs.target }}${{ inputs.no_shadow_maps && '-no-shadows' || '' }}
           path: android/app/build/outputs/apk/debug/app-debug.apk
