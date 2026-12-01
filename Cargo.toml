@@ -30,7 +30,7 @@ bevy = { version = "=0.20.0", default-features = false, features = [
     "touch",
 ] }
 
-crashview = { git = "https://github.com/right-ward/crashview", rev = "c1c7034de8eb9013a3801ee5031f9ba63bd12f43", features = ["viewer", "tracing"] }
+crashview = { git = "https://github.com/right-ward/crashview", rev = "c84ea1ef3b627403d58b8ccaefc414472e55464f", features = ["viewer", "tracing"] }
 
 [target.'cfg(target_os = "android")'.dependencies]
 jni = "=0.22.4"
