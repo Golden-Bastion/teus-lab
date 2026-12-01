@@ -10,6 +10,7 @@ use std::path::PathBuf;
 use bevy::asset::RenderAssetUsages;
 use bevy::core_pipeline::tonemapping::Tonemapping;
 use bevy::image::{CompressedImageFormats, ImagePlugin, ImageSampler, ImageType};
+use bevy::log::LogPlugin;
 use bevy::mesh::{Indices, PrimitiveTopology};
 use bevy::prelude::*;
 
@@ -34,7 +35,12 @@ struct ShadowToggleLight;
 pub(crate) fn run() {
     // Android supplies its native surface through GameActivity. The desktop
     // prototype uses a fixed landscape window; both share the same renderer.
-    let default_plugins = DefaultPlugins.set(ImagePlugin::default_nearest());
+    let default_plugins = DefaultPlugins
+        .set(ImagePlugin::default_nearest())
+        .set(LogPlugin {
+            custom_layer: |_| Some(Box::new(crashview::log_layer())),
+            ..default()
+        });
     #[cfg(not(target_os = "android"))]
     let default_plugins = default_plugins.set(WindowPlugin {
         primary_window: Some(Window {
@@ -48,6 +54,7 @@ pub(crate) fn run() {
     App::new()
         .insert_resource(ClearColor(Color::srgb(0.025, 0.03, 0.04)))
         .add_plugins(default_plugins)
+        .add_plugins(crashview::viewer::CrashviewHealthyPlugin::default())
         .add_systems(Startup, setup)
         .add_systems(Update, (animate_actors, toggle_shadow_maps))
         .run();
