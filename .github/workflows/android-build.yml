@@ -52,7 +52,7 @@ jobs:
 
       - name: Cache Android NDK
         id: ndk-cache
-        uses: actions/cache@v7
+        uses: actions/cache@v6.1.0
         with:
           path: ${{ steps.android-sdk.outputs.ndk_path }}
           key: android-ndk-28.2.13676358-${{ runner.os }}
@@ -105,7 +105,7 @@ jobs:
 
       - name: Restore Gradle dependency cache
         id: gradle-cache
-        uses: actions/cache/restore@v7
+        uses: actions/cache/restore@v6.1.0
         with:
           path: ~/.gradle/caches
           key: gradle-dependencies-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/**/*.gradle*', 'android/**/gradle.properties', 'android/gradle/**/*.toml') }}
@@ -123,7 +123,7 @@ jobs:
 
       - name: Save Gradle dependency cache
         if: success() && github.ref == 'refs/heads/main' && steps.gradle-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v7
+        uses: actions/cache/save@v6.1.0
         with:
           path: ~/.gradle/caches
           key: gradle-dependencies-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/**/*.gradle*', 'android/**/gradle.properties', 'android/gradle/**/*.toml') }}
