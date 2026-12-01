@@ -14,6 +14,8 @@ crate-type = ["cdylib", "rlib"]
 bevy = { version = "=0.20.0", default-features = false, features = [
     "default_app",
     "common_api",
+    "ui_bevy_render",
+    "default_font",
     "bevy_light",
     "bevy_render",
     "bevy_core_pipeline",
@@ -27,6 +29,8 @@ bevy = { version = "=0.20.0", default-features = false, features = [
     "mouse",
     "touch",
 ] }
+
+crashview = { git = "https://github.com/right-ward/crashview", rev = "c0d6606be0c0f22be1353efd20f48f85bb0d6d66", features = ["viewer", "tracing"] }
 
 [target.'cfg(target_os = "android")'.dependencies]
 jni = "=0.22.4"

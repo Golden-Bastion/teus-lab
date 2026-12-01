@@ -1,6 +1,12 @@
 mod prototype;
 
 pub fn run() {
+    let crashview_config = crashview::Config::new("TEUS Lab", env!("CARGO_PKG_VERSION"));
+    if let Some(report) = crashview::init(crashview_config) {
+        crashview::viewer::run(report);
+        return;
+    }
+
     prototype::run();
 }
 
