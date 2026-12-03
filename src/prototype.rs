@@ -21,7 +21,10 @@ const ATLAS_ROWS: usize = 8;
 const WALK_FRAME_DURATION_SECONDS: f32 = 0.12;
 const PATH_CYCLE_SECONDS: f32 = 8.0;
 const CAMERA_HEIGHT: f32 = 12.0;
+#[cfg(target_os = "android")]
 const SHADOW_MAP_RESOLUTION: usize = 1_024;
+#[cfg(not(target_os = "android"))]
+const SHADOW_MAP_RESOLUTION: usize = 2_048;
 const SHADOW_CASCADE_COUNT: usize = 1;
 const SHADOW_MAX_DISTANCE: f32 = 24.0;
 
