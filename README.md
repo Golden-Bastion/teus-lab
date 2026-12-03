@@ -13,7 +13,6 @@ The scene is independent of TEUS gameplay, UI, navigation, mod management, and s
 The prototype deliberately uses a small shadow budget suited to its fixed orthographic scene:
 
 - One directional shadow-casting light.
-- One shadow cascade.
 - One shadow cascade on both targets.
 - Android: a 1024 × 1024 shadow map.
 - Desktop: a 2048 × 2048 shadow map.
