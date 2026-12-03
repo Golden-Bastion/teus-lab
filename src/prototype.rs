@@ -451,6 +451,11 @@ mod tests {
     #[test]
     fn shadow_configuration_uses_one_bounded_cascade() {
         assert!(SHADOW_MAP_RESOLUTION.is_power_of_two());
+        #[cfg(target_os = "android")]
+        assert_eq!(SHADOW_MAP_RESOLUTION, 1_024);
+        #[cfg(not(target_os = "android"))]
+        assert_eq!(SHADOW_MAP_RESOLUTION, 2_048);
+
         let config = shadow_cascade_config();
         assert_eq!(config.bounds, vec![SHADOW_MAX_DISTANCE]);
     }
