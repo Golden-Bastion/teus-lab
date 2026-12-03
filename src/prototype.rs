@@ -10,6 +10,7 @@ use std::path::PathBuf;
 use bevy::asset::RenderAssetUsages;
 use bevy::core_pipeline::tonemapping::Tonemapping;
 use bevy::image::{CompressedImageFormats, ImagePlugin, ImageSampler, ImageType};
+use bevy::light::{CascadeShadowConfig, CascadeShadowConfigBuilder, DirectionalLightShadowMap};
 use bevy::log::LogPlugin;
 use bevy::mesh::{Indices, PrimitiveTopology};
 use bevy::prelude::*;
@@ -20,6 +21,9 @@ const ATLAS_ROWS: usize = 8;
 const WALK_FRAME_DURATION_SECONDS: f32 = 0.12;
 const PATH_CYCLE_SECONDS: f32 = 8.0;
 const CAMERA_HEIGHT: f32 = 12.0;
+const SHADOW_MAP_RESOLUTION: usize = 1_024;
+const SHADOW_CASCADE_COUNT: usize = 1;
+const SHADOW_MAX_DISTANCE: f32 = 24.0;
 
 #[derive(Component)]
 struct AnimatedActor {
@@ -54,10 +58,24 @@ pub(crate) fn run() {
     App::new()
         .insert_resource(ClearColor(Color::srgb(0.025, 0.03, 0.04)))
         .add_plugins(default_plugins)
+        // Bevy's general-purpose 2048px/four-cascade/150-unit defaults are
+        // excessive for this small, fixed orthographic experiment.
+        .insert_resource(DirectionalLightShadowMap {
+            size: SHADOW_MAP_RESOLUTION,
+        })
         .add_plugins(crashview::viewer::CrashviewHealthyPlugin::default())
         .add_systems(Startup, setup)
         .add_systems(Update, (animate_actors, toggle_shadow_maps))
         .run();
+}
+
+fn shadow_cascade_config() -> CascadeShadowConfig {
+    CascadeShadowConfigBuilder {
+        num_cascades: SHADOW_CASCADE_COUNT,
+        maximum_distance: SHADOW_MAX_DISTANCE,
+        ..default()
+    }
+    .build()
 }
 
 fn setup(
@@ -84,14 +102,15 @@ fn setup(
         Transform::from_translation(camera_position).looking_at(Vec3::ZERO, Vec3::Y),
     ));
 
-    // Keep the lighting test intentionally small: one directional light owns
-    // shadow-map cost, and L toggles its shadow maps for a direct comparison.
+    // Keep one directional light and a bounded cascade budget. L toggles its
+    // shadow maps for a direct comparison against the same scene without them.
     commands.spawn((
         DirectionalLight {
             illuminance: 8_000.0,
             shadow_maps_enabled: !cfg!(feature = "no-shadow-maps"),
             ..default()
         },
+        shadow_cascade_config(),
         ShadowToggleLight,
         Transform::from_xyz(8.0, 14.0, 6.0).looking_at(Vec3::ZERO, Vec3::Y),
     ));
@@ -425,6 +444,13 @@ fn toggle_shadow_maps(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn shadow_configuration_uses_one_bounded_cascade() {
+        assert!(SHADOW_MAP_RESOLUTION.is_power_of_two());
+        let config = shadow_cascade_config();
+        assert_eq!(config.bounds, vec![SHADOW_MAX_DISTANCE]);
+    }
 
     #[test]
     fn atlas_frame_uvs_select_the_expected_top_left_cell() {
