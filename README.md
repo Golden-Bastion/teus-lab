@@ -14,10 +14,12 @@ The prototype deliberately uses a small shadow budget suited to its fixed orthog
 
 - One directional shadow-casting light.
 - One shadow cascade.
-- A 1024 × 1024 shadow map.
+- One shadow cascade on both targets.
+- Android: a 1024 × 1024 shadow map.
+- Desktop: a 2048 × 2048 shadow map.
 - A 24-world-unit maximum shadow distance.
 
-This replaces Bevy 0.20's general-purpose defaults of a 2048 × 2048 map, four cascades, and a 150-unit maximum distance. The scene is narrow and static enough that additional cascades and distant shadow coverage are not useful.
+This replaces Bevy 0.20's general-purpose defaults of a 2048 × 2048 map, four cascades, and a 150-unit maximum distance. The scene is narrow and static enough that additional cascades and distant shadow coverage are not useful. Android therefore allocates 16× fewer shadow-map texels than the previous defaults, while desktop retains Bevy's default map resolution and uses one cascade.
 
 The first Samsung Galaxy A12 test (PowerVR Rogue GE8320, Vulkan) reported GPU out-of-memory with shadows enabled; the same scene ran with the `no-shadow-maps` feature. The failing allocation was not identified. This reduced configuration is an experiment to test whether the default shadow allocation was excessive, not a confirmed device fix. Record the device result and any visual or performance trade-offs after retesting.
 
