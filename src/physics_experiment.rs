@@ -15,6 +15,7 @@ impl Plugin for PhysicsExperimentPlugin {
     }
 }
 
+#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
 fn setup_course(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
@@ -71,26 +72,7 @@ fn setup_course(
         Transform::from_xyz(0.5, 0.9, 2.5),
     ));
 
-    commands.spawn((
-        Name::new("Physics test sphere"),
-        Mesh3d(meshes.add(Sphere::new(0.35))),
-        MeshMaterial3d(dynamic_material.clone()),
-        Transform::from_xyz(-3.0, 3.0, -1.5),
-    ));
-    commands.spawn((
-        Name::new("Physics test capsule"),
-        Mesh3d(meshes.add(Capsule3d::new(0.25, 0.6))),
-        MeshMaterial3d(dynamic_material.clone()),
-        Transform::from_xyz(0.0, 3.5, 0.0),
-    ));
-    commands.spawn((
-        Name::new("Physics test box"),
-        Mesh3d(meshes.add(Cuboid::new(0.6, 0.6, 0.6))),
-        MeshMaterial3d(dynamic_material),
-        Transform::from_xyz(3.0, 4.0, -1.5),
-    ));
-
-    backend::spawn_colliders(&mut commands);
+    backend::spawn_colliders(&mut commands, &mut meshes, dynamic_material);
 }
 
 #[cfg(feature = "physics-avian")]
@@ -102,7 +84,11 @@ mod backend {
         app.add_plugins(PhysicsPlugins::default().with_length_unit(1.0));
     }
 
-    pub(super) fn spawn_colliders(commands: &mut Commands) {
+    pub(super) fn spawn_colliders(
+        commands: &mut Commands,
+        meshes: &mut Assets<Mesh>,
+        dynamic_material: Handle<StandardMaterial>,
+    ) {
         commands.spawn((
             Name::new("Physics floor collider"),
             RigidBody::Static,
@@ -138,6 +124,8 @@ mod backend {
         commands.spawn((
             Name::new("Physics sphere body"),
             RigidBody::Dynamic,
+            Mesh3d(meshes.add(Sphere::new(0.35))),
+            MeshMaterial3d(dynamic_material.clone()),
             Collider::sphere(0.35),
             Restitution::new(0.1),
             Transform::from_xyz(-3.0, 3.0, -1.5),
@@ -145,6 +133,8 @@ mod backend {
         commands.spawn((
             Name::new("Physics capsule body"),
             RigidBody::Dynamic,
+            Mesh3d(meshes.add(Capsule3d::new(0.25, 0.6))),
+            MeshMaterial3d(dynamic_material.clone()),
             Collider::capsule(0.25, 0.6),
             Restitution::new(0.1),
             Transform::from_xyz(0.0, 3.5, 0.0),
@@ -152,6 +142,8 @@ mod backend {
         commands.spawn((
             Name::new("Physics box body"),
             RigidBody::Dynamic,
+            Mesh3d(meshes.add(Cuboid::new(0.6, 0.6, 0.6))),
+            MeshMaterial3d(dynamic_material),
             Collider::cuboid(0.6, 0.6, 0.6),
             Restitution::new(0.1),
             Transform::from_xyz(3.0, 4.0, -1.5),
@@ -206,6 +198,8 @@ mod backend {
         commands.spawn((
             Name::new("Physics sphere body"),
             RigidBody::Dynamic,
+            Mesh3d(meshes.add(Sphere::new(0.35))),
+            MeshMaterial3d(dynamic_material.clone()),
             Collider::ball(0.35),
             Restitution::coefficient(0.1),
             Transform::from_xyz(-3.0, 3.0, -1.5),
@@ -213,6 +207,8 @@ mod backend {
         commands.spawn((
             Name::new("Physics capsule body"),
             RigidBody::Dynamic,
+            Mesh3d(meshes.add(Capsule3d::new(0.25, 0.6))),
+            MeshMaterial3d(dynamic_material.clone()),
             Collider::capsule_y(0.3, 0.25),
             Restitution::coefficient(0.1),
             Transform::from_xyz(0.0, 3.5, 0.0),
@@ -220,6 +216,8 @@ mod backend {
         commands.spawn((
             Name::new("Physics box body"),
             RigidBody::Dynamic,
+            Mesh3d(meshes.add(Cuboid::new(0.6, 0.6, 0.6))),
+            MeshMaterial3d(dynamic_material),
             Collider::cuboid(0.3, 0.3, 0.3),
             Restitution::coefficient(0.1),
             Transform::from_xyz(3.0, 4.0, -1.5),
@@ -233,5 +231,4 @@ mod backend {
 
     pub(super) fn install(_app: &mut App) {}
 
-    pub(super) fn spawn_colliders(_commands: &mut bevy::prelude::Commands) {}
 }
