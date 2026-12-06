@@ -1,3 +1,4 @@
+mod diagnostics;
 mod lab;
 mod physics_experiment;
 mod prototype;
@@ -36,6 +37,7 @@ pub fn run() {
         .insert_resource(ClearColor(Color::srgb(0.025, 0.03, 0.04)))
         .add_plugins(default_plugins)
         .add_plugins(crashview::viewer::CrashviewHealthyPlugin::default())
+        .add_plugins(diagnostics::LabDiagnosticsPlugin)
         .add_plugins(lab::LabShellPlugin)
         .add_plugins(prototype::SpatialRendererPlugin)
         .add_plugins(physics_experiment::PhysicsExperimentPlugin)
