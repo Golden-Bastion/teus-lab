@@ -21,7 +21,7 @@ The same visible course and collider placements are used for both backends:
 - A vertical wall.
 - Dynamic sphere, capsule, and box bodies dropped onto the course.
 
-The backend-specific collider dimensions are translated to the same world-space dimensions. The Avian and Rapier plugins retain their normal default simulation settings for this first pass; do not tune one backend independently to make it look better.
+The backend-specific collider dimensions are translated to the same world-space dimensions. Both plugins use their default simulation settings, with optional parallel execution disabled in both builds to keep the initial comparison single-threaded. Do not tune one backend independently to make it look better.
 
 ## Build variants
 
