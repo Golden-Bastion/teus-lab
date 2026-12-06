@@ -234,5 +234,4 @@ mod backend {
     use bevy::prelude::App;
 
     pub(super) fn install(_app: &mut App) {}
-
 }
