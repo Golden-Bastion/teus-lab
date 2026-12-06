@@ -11,6 +11,7 @@ pub(crate) enum LabScreen {
     Home,
     SpatialRenderer,
     Physics,
+    Restarting,
 }
 
 #[derive(Component)]
@@ -25,12 +26,16 @@ struct ExperimentChoice(LabScreen);
 #[derive(Resource, Default)]
 struct LastExperiment(Option<LabScreen>);
 
+#[derive(Resource, Default)]
+struct ActiveExperiment(Option<LabScreen>);
+
 pub(crate) struct LabShellPlugin;
 
 impl Plugin for LabShellPlugin {
     fn build(&self, app: &mut App) {
         app.init_state::<LabScreen>()
             .init_resource::<LastExperiment>()
+            .init_resource::<ActiveExperiment>()
             .add_systems(Startup, load_last_experiment)
             .add_systems(OnEnter(LabScreen::Home), setup_home)
             .add_systems(
@@ -38,8 +43,9 @@ impl Plugin for LabShellPlugin {
                 (handle_home_buttons, handle_return_to_home, handle_escape),
             )
             .add_systems(OnExit(LabScreen::Home), cleanup_ui)
-            .add_systems(OnEnter(LabScreen::SpatialRenderer), setup_navigation)
-            .add_systems(OnEnter(LabScreen::Physics), setup_navigation)
+            .add_systems(OnEnter(LabScreen::SpatialRenderer), (remember_active, setup_navigation))
+            .add_systems(OnEnter(LabScreen::Physics), (remember_active, setup_navigation))
+            .add_systems(OnEnter(LabScreen::Restarting), restart_experiment)
             .add_systems(OnExit(LabScreen::SpatialRenderer), cleanup_experiment)
             .add_systems(OnExit(LabScreen::Physics), cleanup_experiment);
     }
@@ -180,8 +186,23 @@ fn physics_label() -> &'static str {
     "Physics comparison (Rapier)"
 }
 
+fn remember_active(screen: Res<State<LabScreen>>, mut active: ResMut<ActiveExperiment>) {
+    active.0 = Some(*screen.get());
+}
+
+fn restart_experiment(
+    active: Res<ActiveExperiment>,
+    mut next: ResMut<NextState<LabScreen>>,
+) {
+    if let Some(screen) = active.0 {
+        next.set(screen);
+    } else {
+        next.set(LabScreen::Home);
+    }
+}
+
 fn setup_navigation(mut commands: Commands, screen: Res<State<LabScreen>>) {
-    commands.spawn((Camera2d, LabUiEntity));
+    commands.spawn((Camera2d, Camera { order: 1, ..default() }, LabUiEntity));
     commands
         .spawn((
             Node {
@@ -218,6 +239,31 @@ fn setup_navigation(mut commands: Commands, screen: Res<State<LabScreen>>) {
                     LabUiEntity,
                 ));
             });
+            root.spawn((
+                Button,
+                Node {
+                    min_width: Val::Px(150.0),
+                    min_height: Val::Px(48.0),
+                    justify_content: JustifyContent::Center,
+                    align_items: AlignItems::Center,
+                    padding: UiRect::all(Val::Px(10.0)),
+                    ..default()
+                },
+                BackgroundColor(Color::srgb(0.12, 0.14, 0.17)),
+                ExperimentChoice(LabScreen::Restarting),
+                LabUiEntity,
+            ))
+            .with_children(|button| {
+                button.spawn((
+                    Text::new("Restart experiment"),
+                    TextFont {
+                        font_size: 17.0,
+                        ..default()
+                    },
+                    TextColor(Color::srgb(0.9, 0.9, 0.88)),
+                    LabUiEntity,
+                ));
+            });
         });
     info!("Entered lab experiment screen: {:?}", screen.get());
 }
@@ -234,7 +280,7 @@ fn handle_home_buttons(
         match *interaction {
             Interaction::Pressed => {
                 *color = BackgroundColor(Color::srgb(0.22, 0.25, 0.29));
-                if choice.0 != LabScreen::Home {
+                if matches!(choice.0, LabScreen::SpatialRenderer | LabScreen::Physics) {
                     save_last_experiment(choice.0, &mut last);
                 }
                 next.set(choice.0);
