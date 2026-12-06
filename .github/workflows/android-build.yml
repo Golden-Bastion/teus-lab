@@ -16,13 +16,22 @@ on:
         required: false
         default: false
         type: boolean
+      physics_backend:
+        description: Physics backend for the collision test course
+        required: true
+        default: none
+        type: choice
+        options:
+          - none
+          - avian
+          - rapier
 
 permissions:
   contents: read
 
 jobs:
   build:
-    name: Android APK (${{ inputs.target }})
+    name: Android APK (${{ inputs.target }}, ${{ inputs.physics_backend }})
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
@@ -74,6 +83,7 @@ jobs:
         env:
           ANDROID_ABI: ${{ inputs.target }}
           NO_SHADOW_MAPS: ${{ inputs.no_shadow_maps }}
+          PHYSICS_BACKEND: ${{ inputs.physics_backend }}
         run: |
           set -euo pipefail
           export ANDROID_NDK_HOME="$ANDROID_SDK_ROOT/ndk/28.2.13676358"
@@ -94,8 +104,18 @@ jobs:
           export "CARGO_TARGET_${target_env}_LINKER=$linker"
           rustup target add "$target"
           args=(build --release --target "$target")
+          features=()
           if [[ "$NO_SHADOW_MAPS" == "true" ]]; then
-            args+=(--features no-shadow-maps)
+            features+=(no-shadow-maps)
+          fi
+          case "$PHYSICS_BACKEND" in
+            none) ;;
+            avian|rapier) features+=("physics-$PHYSICS_BACKEND") ;;
+            *) echo "Unsupported physics backend: $PHYSICS_BACKEND"; exit 1 ;;
+          esac
+          if (("${#features[@]}" > 0)); then
+            feature_list=$(IFS=,; echo "${features[*]}")
+            args+=(--features "$feature_list")
           fi
           cargo "${args[@]}"
           library="target/$target/release/libteus_lab.so"
@@ -131,6 +151,6 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v7.0.1
         with:
-          name: teus-lab-android-${{ inputs.target }}${{ inputs.no_shadow_maps && '-no-shadows' || '' }}
+          name: teus-lab-android-${{ inputs.target }}-${{ inputs.physics_backend }}${{ inputs.no_shadow_maps && '-no-shadows' || '' }}
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
