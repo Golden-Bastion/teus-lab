@@ -9,11 +9,12 @@ use std::path::PathBuf;
 
 use bevy::asset::RenderAssetUsages;
 use bevy::core_pipeline::tonemapping::Tonemapping;
-use bevy::image::{CompressedImageFormats, ImagePlugin, ImageSampler, ImageType};
+use bevy::image::{CompressedImageFormats, ImageSampler, ImageType};
 use bevy::light::{CascadeShadowConfig, CascadeShadowConfigBuilder, DirectionalLightShadowMap};
-use bevy::log::LogPlugin;
 use bevy::mesh::{Indices, PrimitiveTopology};
 use bevy::prelude::*;
+
+use crate::lab::{ExperimentEntity, LabScreen};
 
 const MAP_SIZE: u16 = 8;
 const ATLAS_COLUMNS: usize = 6;
@@ -39,38 +40,69 @@ struct AnimatedActor {
 #[derive(Component)]
 struct ShadowToggleLight;
 
-pub(crate) fn run() {
-    // Android supplies its native surface through GameActivity. The desktop
-    // prototype uses a fixed landscape window; both share the same renderer.
-    let default_plugins = DefaultPlugins
-        .set(ImagePlugin::default_nearest())
-        .set(LogPlugin {
-            custom_layer: |_| Some(Box::new(crashview::log_layer())),
-            ..default()
-        });
-    #[cfg(not(target_os = "android"))]
-    let default_plugins = default_plugins.set(WindowPlugin {
-        primary_window: Some(Window {
-            title: "TEUS Lab - Spatial 3D Renderer Prototype".to_string(),
-            resolution: (1280, 720).into(),
-            ..default()
-        }),
-        ..default()
-    });
+pub(crate) struct SpatialRendererPlugin;
 
-    App::new()
-        .insert_resource(ClearColor(Color::srgb(0.025, 0.03, 0.04)))
-        .add_plugins(default_plugins)
-        // Bevy's general-purpose 2048px/four-cascade/150-unit defaults are
-        // excessive for this small, fixed orthographic experiment.
-        .insert_resource(DirectionalLightShadowMap {
+impl Plugin for SpatialRendererPlugin {
+    fn build(&self, app: &mut App) {
+        app.insert_resource(DirectionalLightShadowMap {
             size: SHADOW_MAP_RESOLUTION,
         })
-        .add_plugins(crate::physics_experiment::PhysicsExperimentPlugin)
-        .add_plugins(crashview::viewer::CrashviewHealthyPlugin::default())
-        .add_systems(Startup, setup)
-        .add_systems(Update, (animate_actors, toggle_shadow_maps))
-        .run();
+        .add_systems(OnEnter(LabScreen::SpatialRenderer), setup)
+        .add_systems(
+            Update,
+            (animate_actors, toggle_shadow_maps).run_if(in_state(LabScreen::SpatialRenderer)),
+        );
+    }
+}
+
+#[cfg(not(target_os = "android"))]
+pub(crate) fn config_directory() -> PathBuf {
+    std::env::var_os("TEUS_LAB_CONFIG_DIR")
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(PathBuf::from))
+        .unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")))
+}
+
+#[cfg(target_os = "android")]
+pub(crate) fn config_directory() -> PathBuf {
+    android_game_root().unwrap_or_else(|error| {
+        warn!("Could not resolve Android app storage for lab preferences: {error}");
+        std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."))
+    })
+}
+
+#[cfg(target_os = "android")]
+fn android_game_root() -> Result<PathBuf, String> {
+    let app = bevy::android::ANDROID_APP
+        .get()
+        .ok_or_else(|| "Android Activity is unavailable".to_string())?;
+    let vm_ptr = app.vm_as_ptr().cast::<jni::sys::JavaVM>();
+    if vm_ptr.is_null() {
+        return Err("Android Activity did not provide a Java VM".to_string());
+    }
+    let vm = unsafe { jni::vm::JavaVM::from_raw(vm_ptr) };
+    let root = vm
+        .attach_current_thread(|env| -> jni::errors::Result<Option<String>> {
+            let raw_activity = app.activity_as_ptr() as jni::sys::jobject;
+            let activity = unsafe {
+                env.as_cast_raw::<jni::refs::Global<jni::objects::JObject>>(&raw_activity)?
+            };
+            let value = env.call_method(
+                activity.as_ref(),
+                jni::jni_str!("getNativeGameRootPath"),
+                jni::jni_sig!("()Ljava/lang/String;"),
+                &[],
+            )?;
+            let object = value.l()?;
+            if object.as_raw().is_null() {
+                return Ok(None);
+            }
+            let string = jni::objects::JString::cast_local(env, object)?;
+            Ok(Some(string.try_to_string(env)?))
+        })
+        .map_err(|error| format!("could not resolve Android private storage: {error}"))?
+        .ok_or_else(|| "Android Activity returned an empty storage path".to_string())?;
+    Ok(PathBuf::from(root))
 }
 
 fn shadow_cascade_config() -> CascadeShadowConfig {
@@ -92,6 +124,7 @@ fn setup(
     let sprite_rotation = Quat::from_rotation_y(PI * 0.25);
 
     commands.spawn((
+        ExperimentEntity,
         Camera3d::default(),
         // The optional tonemapping LUT bundle is intentionally not enabled.
         // Use the direct output path instead of Bevy's LUT-backed default.
@@ -109,6 +142,7 @@ fn setup(
     // Keep one directional light and a bounded cascade budget. L toggles its
     // shadow maps for a direct comparison against the same scene without them.
     commands.spawn((
+        ExperimentEntity,
         DirectionalLight {
             illuminance: 8_000.0,
             shadow_maps_enabled: !cfg!(feature = "no-shadow-maps"),
@@ -144,6 +178,7 @@ fn setup(
     });
     let ground_mesh = meshes.add(Plane3d::default().mesh().size(18.0, 18.0));
     commands.spawn((
+        ExperimentEntity,
         Mesh3d(ground_mesh),
         MeshMaterial3d(ground_material),
         Transform::from_xyz(0.0, -0.08, 0.0),
@@ -160,6 +195,7 @@ fn setup(
                 floor_material.clone()
             };
             commands.spawn((
+                ExperimentEntity,
                 Mesh3d(tile_mesh.clone()),
                 MeshMaterial3d(material),
                 Transform::from_translation(
@@ -176,17 +212,20 @@ fn setup(
     let wall_ground = grid_to_world(Vec2::new(5.5, 5.5));
     let wall_top_mesh = meshes.add(Plane3d::default().mesh().size(1.9, 1.4));
     commands.spawn((
+        ExperimentEntity,
         Mesh3d(wall_top_mesh),
         MeshMaterial3d(wall_top_material),
         Transform::from_translation(wall_ground + Vec3::Y * 1.25),
     ));
     let wall_face_mesh = meshes.add(vertical_quad(Vec2::new(1.0, 1.25), full_texture_uvs()));
     commands.spawn((
+        ExperimentEntity,
         Mesh3d(wall_face_mesh.clone()),
         MeshMaterial3d(wall_left_material),
         Transform::from_translation(wall_ground + Vec3::new(0.0, 0.0, 0.42)),
     ));
     commands.spawn((
+        ExperimentEntity,
         Mesh3d(wall_face_mesh),
         MeshMaterial3d(wall_right_material),
         Transform::from_translation(wall_ground + Vec3::new(0.42, 0.0, 0.0))
@@ -197,6 +236,7 @@ fn setup(
     // footprint. Actors move through its ground position from both sides.
     let table_mesh = meshes.add(vertical_quad(Vec2::new(2.2, 1.45), full_texture_uvs()));
     commands.spawn((
+        ExperimentEntity,
         Mesh3d(table_mesh),
         MeshMaterial3d(table_material),
         Transform::from_translation(grid_to_world(Vec2::new(3.9, 3.9)))
@@ -213,6 +253,7 @@ fn setup(
         ..default()
     });
     commands.spawn((
+        ExperimentEntity,
         Mesh3d(trunk_mesh),
         MeshMaterial3d(trunk_material),
         Transform::from_translation(tree_ground + Vec3::Y * 0.65),
@@ -224,6 +265,7 @@ fn setup(
         ..default()
     });
     commands.spawn((
+        ExperimentEntity,
         Mesh3d(canopy_mesh),
         MeshMaterial3d(canopy_material),
         Transform::from_translation(tree_ground + Vec3::Y * 1.75)
@@ -232,6 +274,7 @@ fn setup(
 
     let atlas_frames = build_walk_frames(&mut meshes, Vec2::new(0.82, 1.22));
     commands.spawn((
+        ExperimentEntity,
         Mesh3d(atlas_frames.east[0].clone()),
         MeshMaterial3d(player_material.clone()),
         AnimatedActor {
@@ -244,6 +287,7 @@ fn setup(
             .with_rotation(sprite_rotation),
     ));
     commands.spawn((
+        ExperimentEntity,
         Mesh3d(atlas_frames.west[0].clone()),
         MeshMaterial3d(player_material),
         AnimatedActor {

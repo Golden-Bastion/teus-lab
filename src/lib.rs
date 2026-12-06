@@ -1,8 +1,13 @@
+mod lab;
 mod physics_experiment;
 mod prototype;
 
 #[cfg(all(feature = "physics-avian", feature = "physics-rapier"))]
 compile_error!("Select only one physics backend: physics-avian or physics-rapier.");
+
+use bevy::image::ImagePlugin;
+use bevy::log::LogPlugin;
+use bevy::prelude::*;
 
 pub fn run() {
     let crashview_config = crashview::Config::new("TEUS Lab", env!("CARGO_PKG_VERSION"));
@@ -11,7 +16,30 @@ pub fn run() {
         return;
     }
 
-    prototype::run();
+    let default_plugins = DefaultPlugins
+        .set(ImagePlugin::default_nearest())
+        .set(LogPlugin {
+            custom_layer: |_| Some(Box::new(crashview::log_layer())),
+            ..default()
+        });
+    #[cfg(not(target_os = "android"))]
+    let default_plugins = default_plugins.set(WindowPlugin {
+        primary_window: Some(Window {
+            title: "TEUS Lab".to_string(),
+            resolution: (1280, 720).into(),
+            ..default()
+        }),
+        ..default()
+    });
+
+    App::new()
+        .insert_resource(ClearColor(Color::srgb(0.025, 0.03, 0.04)))
+        .add_plugins(default_plugins)
+        .add_plugins(crashview::viewer::CrashviewHealthyPlugin::default())
+        .add_plugins(lab::LabShellPlugin)
+        .add_plugins(prototype::SpatialRendererPlugin)
+        .add_plugins(physics_experiment::PhysicsExperimentPlugin)
+        .run();
 }
 
 #[cfg(target_os = "android")]

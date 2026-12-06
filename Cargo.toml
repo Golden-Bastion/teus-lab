@@ -1,10 +1,10 @@
 [package]
 name = "teus-lab"
-version = "0.1.1"
+version = "0.2.0"
 edition = "2021"
 license = "BUSL-1.1"
 authors = ["right-ward"]
-description = "Standalone Bevy rendering experiments for The Ever-Unfolding Saga"
+description = "Standalone Bevy development and experimentation environment for The Ever-Unfolding Saga"
 publish = false
 
 [lib]
@@ -15,6 +15,8 @@ bevy = { version = "=0.20.0", default-features = false, features = [
     "default_app",
     "common_api",
     "ui_bevy_render",
+    "bevy_ui_widgets",
+    "ui_picking",
     "default_font",
     "bevy_light",
     "bevy_render",

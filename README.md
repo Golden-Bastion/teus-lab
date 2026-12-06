@@ -1,26 +1,39 @@
 # TEUS Lab
 
-A private, standalone environment for graphics experiments supporting **The Ever-Unfolding Saga**. Rendering prototypes live here until their technical feasibility and visual direction have been demonstrated. Nothing in this repository is a production game build or a dependency of TEUS.
+TEUS Lab is a standalone development environment for rendering, physics, animation, terrain, streaming, and other technical experiments supporting **The Ever-Unfolding Saga**. It is not a production game build or a dependency of TEUS.
 
-## Current experiment
+## Lab shell
 
-The Bevy 0.20 spatial-renderer scene tests a three-quarter orthographic camera, textured 3D ground, depth-tested pixel-art planes, crossing animated actors, wall top/faces, an overhanging table proxy, a tree proxy, directional lighting, shadows, and tonemapping.
+The application starts at a stable experiment-selection screen. Experiments are registered independently and run inside the same application lifecycle. Use the on-screen **Return to lab** control or Escape/Backspace to leave an experiment; use **Restart experiment** to relaunch the current one without restarting the app.
 
-The scene is independent of TEUS gameplay, UI, navigation, mod management, and save data. Its images are local copies under `data/assets/spatial/`; its image loader does not import TEUS code.
+The last selected experiment is remembered in app-private storage on Android, and in the user's home directory on desktop (or the directory selected by `TEUS_LAB_CONFIG_DIR`). If that preference cannot be read or written, the lab still starts normally.
 
-## Shadow configuration
+The shell is responsible for application startup, experiment selection, navigation, and lifecycle cleanup. Experiment modules own their own scenes and systems. New experiments should be added as independent plugins rather than changing the application's startup path.
 
-The prototype deliberately uses a small shadow budget suited to its fixed orthographic scene:
+## Available experiments
 
-- One directional shadow-casting light.
-- One shadow cascade on both targets.
-- Android: a 1024 × 1024 shadow map.
-- Desktop: a 2048 × 2048 shadow map.
-- A 24-world-unit maximum shadow distance.
+### Spatial renderer
 
-This replaces Bevy 0.20's general-purpose defaults of a 2048 × 2048 map, four cascades, and a 150-unit maximum distance. The scene is narrow and static enough that additional cascades and distant shadow coverage are not useful. Android therefore allocates 16× fewer shadow-map texels than the previous defaults, while desktop retains Bevy's default map resolution and uses one cascade.
+The Bevy 0.20 scene tests a three-quarter orthographic camera, textured 3D ground, depth-tested pixel-art planes, crossing animated actors, wall top/faces, an overhanging table proxy, a tree proxy, directional lighting, shadows, and tonemapping.
 
-The first Samsung Galaxy A12 test (PowerVR Rogue GE8320, Vulkan) reported GPU out-of-memory with shadows enabled; the same scene ran with the `no-shadow-maps` feature. The failing allocation was not identified. This reduced configuration is an experiment to test whether the default shadow allocation was excessive, not a confirmed device fix. Record the device result and any visual or performance trade-offs after retesting.
+Its images are local copies under `data/assets/spatial/`; the image loader does not import TEUS code.
+
+The prototype uses one directional shadow-casting light, one cascade, a 24-world-unit maximum shadow distance, and a 1024 × 1024 Android / 2048 × 2048 desktop shadow map. The `no-shadow-maps` build feature remains available, and L toggles shadows at runtime when enabled.
+
+The first Samsung Galaxy A12 test (PowerVR Rogue GE8320, Vulkan) reported GPU out-of-memory with shadows enabled; the same scene ran with `no-shadow-maps`. The failing allocation was not identified. The reduced configuration remains an experiment, not a confirmed device fix.
+
+### Physics comparison
+
+Build with exactly one backend feature to enable the physics experiment:
+
+```sh
+cargo run --features physics-avian
+cargo run --features physics-rapier
+```
+
+The shared course includes a floor, ramp, two step heights, a wall, and falling sphere, capsule, and box bodies. The default build remains renderer-only. See [the physics experiment protocol](docs/PHYSICS-BACKEND-EXPERIMENT.md).
+
+This is a backend feasibility test, not a production decision or player-controller bake-off. Android runtime stability and performance still require direct testing on representative hardware.
 
 ## Physics backend comparison
 
@@ -46,7 +59,7 @@ cargo clippy --all-targets -- -D warnings
 
 ## Android
 
-The Android project is under `android/`. The Android APK workflow produces installable debug-signed APKs for ARM64 and x86_64 and exposes independent `no_shadow_maps` and `physics_backend` choices. The activity copies `data/assets/` into app-private storage before Bevy starts; the native prototype reads from that copy.
+The Android project is under `android/`. The Android APK workflow produces debug-signed APKs for ARM64 and x86_64 and exposes independent `no_shadow_maps` and `physics_backend` choices. The activity copies `data/assets/` into app-private storage before Bevy starts.
 
 Use the **Android APK** workflow's `workflow_dispatch` action to choose the ABI, physics backend, and shadow-map variant.
 
@@ -54,17 +67,16 @@ Use the **Android APK** workflow's `workflow_dispatch` action to choose the ABI,
 
 Pushes to `main` that change Rust sources, Cargo configuration, or workflows run the **Rust Cache Warmup** workflow. It warms separate Cargo caches for tests and Clippy; pull-request checks reuse those caches without writing to them.
 
-Manual desktop builds keep reusable Rust caches per target. Android builds keep reusable Rust caches per ABI, as well as cached Android NDK and Gradle state. The first build for a desktop target or Android ABI populates its cache; later builds can reuse it.
+Manual desktop builds keep reusable Rust caches per target. Android builds keep reusable Rust caches per ABI, as well as cached Android NDK and Gradle state.
 
 ## Experiment rules
 
-1. Keep this crate small and focused on rendering and platform feasibility.
-2. Do not add TEUS gameplay, save, UI, or world-simulation dependencies.
+1. Keep experiments modular and independent of TEUS gameplay systems.
+2. Preserve the renderer-only baseline and the no-shadow build option.
 3. Keep desktop and Android paths independently selectable.
 4. Record hardware, graphics backend, configuration, logs, results, and unresolved questions.
-5. Keep both shadow-enabled and no-shadow variants until shadow feasibility is resolved.
-6. Build and compare one physics backend at a time; keep the renderer-only configuration available.
-7. Do not port experimental code into TEUS without an explicit integration decision.
+5. Build and compare one physics backend at a time.
+6. Do not port experimental code into TEUS without an explicit integration decision.
 
 ## Asset provenance and licensing
 

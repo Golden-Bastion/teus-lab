@@ -1,14 +1,24 @@
 # TEUS Lab — Agent Guidelines
 
-This repository is an isolated graphics experimentation environment for The Ever-Unfolding Saga.
+This repository is a standalone development and experimentation environment for The Ever-Unfolding Saga. It is not a game build or a dependency of TEUS.
 
 ## Scope
 
-- Keep the project standalone and small.
-- Use the same Bevy 0.20 line as TEUS unless a version comparison is the explicit experiment.
-- Keep rendering experiments independent from TEUS gameplay, UI, world simulation, persistence, and mod management.
+- Keep the project standalone and aligned with TEUS's Bevy 0.20 line unless a version comparison is the explicit experiment.
+- Keep experiments independent from TEUS gameplay, world simulation, persistence, and mod management.
 - Do not add this repository as a dependency or submodule of TEUS.
 - Do not port experimental code or assets back into TEUS without an explicit proceed decision from the project owner.
+
+## Lab shell and experiment architecture
+
+- Keep application startup, the home screen, shared navigation, and experiment lifecycle in the lab shell.
+- The home screen is the stable entry point; do not make an individual experiment own application startup.
+- Register experiments as independent Bevy plugins and give each a distinct state/lifecycle.
+- Experiments must clean up their entities and UI when exited so another experiment can be launched in the same process.
+- Keep the experiment selection screen usable on desktop and Android touch input.
+- Preserve the last selected experiment where the platform's app data directory permits it; failure to persist a preference must not prevent startup.
+- Shared lab facilities belong in the shell, not duplicated across experiments. Suitable facilities include navigation, diagnostics, configuration, and performance observation.
+- Keep a known-good baseline and make optional experiment dependencies/features explicit.
 
 ## Experiments
 
@@ -16,9 +26,10 @@ This repository is an isolated graphics experimentation environment for The Ever
 - Keep desktop and Android paths available.
 - Preserve the build option for compiling with shadow maps disabled.
 - Document configurations, tested hardware, graphics backend, logs, results, and unresolved questions.
-- Keep a known-good configuration available when changing rendering settings.
 - Keep optional physics backend experiments isolated behind explicit Cargo features; compare one backend per build.
 - Do not select or port a physics backend into TEUS based only on desktop builds or API preference; require representative Android runtime observations.
+- Do not claim Android runtime support solely because an APK compiles or packages.
+- Do not claim performance improvements without measurements on representative hardware.
 
 ## Validation and CI caching
 
@@ -30,8 +41,6 @@ This repository is an isolated graphics experimentation environment for The Ever
 - Pull-request test and Clippy jobs reuse those main-branch caches without writing cache entries from PR branches.
 - Manual desktop builds use target-specific Rust caches. Android builds use ABI-specific Rust caches, a reusable NDK cache, and a Gradle dependency cache. The Android workflow provisions its pinned Gradle distribution with `setup-gradle` and caches only `~/.gradle/caches`; it saves that dependency cache only after a successful APK build on `main`. The project invokes the provisioned Gradle executable directly and does not use a Gradle Wrapper.
 - Keep cache keys consistent between warm-up and consumer jobs. Change the shared key when a cache layout or relevant build configuration becomes incompatible.
-- Do not claim Android runtime support solely because an APK compiles or packages.
-- Do not claim performance improvements without measurements on representative hardware.
 
 ## Assets and licensing
 

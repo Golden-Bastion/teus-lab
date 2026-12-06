@@ -1,0 +1,24 @@
+# TEUS Lab Roadmap
+
+## Current foundation
+
+- [x] Stable application shell and experiment-selection home screen.
+- [x] Independent experiment lifecycle with launch, restart, and return-to-lab navigation.
+- [x] Remember the last selected experiment when the user-data path is writable.
+- [x] Register the spatial renderer and physics course as separate experiments.
+- [x] Keep the renderer-only baseline and optional Avian/Rapier feature selection.
+
+## Next
+
+- [ ] Add shared device and graphics-backend diagnostics to the lab shell.
+- [ ] Add a reusable frame-time and resource observation overlay.
+- [ ] Add scenario registration within experiments for repeatable test cases.
+- [ ] Add a character-movement comparison to the physics experiment (grounding, slope limits, autostep, sliding, and collision response).
+- [ ] Verify selection persistence and experiment switching on Android.
+- [ ] Record representative Android runtime and performance observations for each experiment.
+
+## Constraints
+
+- Do not treat CI build success as Android runtime validation.
+- Do not claim performance improvements without representative measurements.
+- Do not select or port a physics backend into TEUS until the required runtime and controller comparisons are complete.
