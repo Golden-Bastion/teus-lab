@@ -162,7 +162,11 @@ mod backend {
         app.add_plugins(RapierPhysicsPlugin::<NoUserData>::default());
     }
 
-    pub(super) fn spawn_colliders(commands: &mut Commands) {
+    pub(super) fn spawn_colliders(
+        commands: &mut Commands,
+        meshes: &mut Assets<Mesh>,
+        dynamic_material: Handle<StandardMaterial>,
+    ) {
         commands.spawn((
             Name::new("Physics floor collider"),
             RigidBody::Fixed,
