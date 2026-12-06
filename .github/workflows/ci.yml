@@ -38,15 +38,6 @@ on:
           - none
           - avian
           - rapier
-      physics_backend:
-        description: Physics backend for the collision test course
-        required: true
-        default: none
-        type: choice
-        options:
-          - none
-          - avian
-          - rapier
 
 concurrency:
   group: teus-lab-ci-${{ github.event.pull_request.number || github.ref }}
@@ -216,7 +207,6 @@ jobs:
           REQUESTED_TARGET: ${{ inputs.target }}
           NO_SHADOW_MAPS: ${{ inputs.no_shadow_maps }}
           PHYSICS_BACKEND: ${{ inputs.physics_backend }}
-          PHYSICS_BACKEND: ${{ inputs.physics_backend }}
         run: |
           set -euo pipefail
           case "$REQUESTED_TARGET" in
@@ -245,7 +235,7 @@ jobs:
       - name: Upload desktop binary
         uses: actions/upload-artifact@v7.0.1
         with:
-          name: teus-lab-${{ inputs.target }}-${{ inputs.physics_backend }}-${{ inputs.physics_backend }}
+          name: teus-lab-${{ inputs.target }}-${{ inputs.physics_backend }}
           path: |
             target/*/release/teus-lab
             target/*/release/teus-lab.exe
