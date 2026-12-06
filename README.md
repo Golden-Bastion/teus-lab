@@ -63,7 +63,8 @@ Manual desktop builds keep reusable Rust caches per target. Android builds keep 
 3. Keep desktop and Android paths independently selectable.
 4. Record hardware, graphics backend, configuration, logs, results, and unresolved questions.
 5. Keep both shadow-enabled and no-shadow variants until shadow feasibility is resolved.
-6. Do not port experimental code into TEUS without an explicit integration decision.
+6. Build and compare one physics backend at a time; keep the renderer-only configuration available.
+7. Do not port experimental code into TEUS without an explicit integration decision.
 
 ## Asset provenance and licensing
 
