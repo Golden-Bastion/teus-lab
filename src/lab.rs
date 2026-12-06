@@ -95,7 +95,6 @@ fn save_last_experiment(screen: LabScreen, last: &mut LastExperiment) {
 
 fn setup_home(mut commands: Commands, last: Res<LastExperiment>) {
     commands.spawn((Camera2d, LabUiEntity));
-    crate::diagnostics::spawn_panel(&mut commands);
     commands
         .spawn((
             Node {
@@ -153,6 +152,7 @@ fn setup_home(mut commands: Commands, last: Res<LastExperiment>) {
                 TextColor(Color::srgb(0.55, 0.58, 0.61)),
             ));
         });
+    crate::diagnostics::spawn_panel(&mut commands);
 }
 
 fn spawn_choice(parent: &mut ChildSpawnerCommands, label: &str, screen: LabScreen) {
