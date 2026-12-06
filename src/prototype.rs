@@ -50,8 +50,7 @@ impl Plugin for SpatialRendererPlugin {
         .add_systems(OnEnter(LabScreen::SpatialRenderer), setup)
         .add_systems(
             Update,
-            (animate_actors, toggle_shadow_maps)
-                .run_if(in_state(LabScreen::SpatialRenderer)),
+            (animate_actors, toggle_shadow_maps).run_if(in_state(LabScreen::SpatialRenderer)),
         );
     }
 }
@@ -126,7 +125,8 @@ fn setup(
     let camera_position = Vec3::new(10.0, 14.0, 10.0);
     let sprite_rotation = Quat::from_rotation_y(PI * 0.25);
 
-    commands.spawn((ExperimentEntity,
+    commands.spawn((
+        ExperimentEntity,
         Camera3d::default(),
         // The optional tonemapping LUT bundle is intentionally not enabled.
         // Use the direct output path instead of Bevy's LUT-backed default.
@@ -143,7 +143,8 @@ fn setup(
 
     // Keep one directional light and a bounded cascade budget. L toggles its
     // shadow maps for a direct comparison against the same scene without them.
-    commands.spawn((ExperimentEntity,
+    commands.spawn((
+        ExperimentEntity,
         DirectionalLight {
             illuminance: 8_000.0,
             shadow_maps_enabled: !cfg!(feature = "no-shadow-maps"),
@@ -178,7 +179,8 @@ fn setup(
         ..default()
     });
     let ground_mesh = meshes.add(Plane3d::default().mesh().size(18.0, 18.0));
-    commands.spawn((ExperimentEntity,
+    commands.spawn((
+        ExperimentEntity,
         Mesh3d(ground_mesh),
         MeshMaterial3d(ground_material),
         Transform::from_xyz(0.0, -0.08, 0.0),
@@ -194,7 +196,8 @@ fn setup(
             } else {
                 floor_material.clone()
             };
-            commands.spawn((ExperimentEntity,
+            commands.spawn((
+                ExperimentEntity,
                 Mesh3d(tile_mesh.clone()),
                 MeshMaterial3d(material),
                 Transform::from_translation(
@@ -210,18 +213,21 @@ fn setup(
     // which piece appears in front of an actor.
     let wall_ground = grid_to_world(Vec2::new(5.5, 5.5));
     let wall_top_mesh = meshes.add(Plane3d::default().mesh().size(1.9, 1.4));
-    commands.spawn((ExperimentEntity,
+    commands.spawn((
+        ExperimentEntity,
         Mesh3d(wall_top_mesh),
         MeshMaterial3d(wall_top_material),
         Transform::from_translation(wall_ground + Vec3::Y * 1.25),
     ));
     let wall_face_mesh = meshes.add(vertical_quad(Vec2::new(1.0, 1.25), full_texture_uvs()));
-    commands.spawn((ExperimentEntity,
+    commands.spawn((
+        ExperimentEntity,
         Mesh3d(wall_face_mesh.clone()),
         MeshMaterial3d(wall_left_material),
         Transform::from_translation(wall_ground + Vec3::new(0.0, 0.0, 0.42)),
     ));
-    commands.spawn((ExperimentEntity,
+    commands.spawn((
+        ExperimentEntity,
         Mesh3d(wall_face_mesh),
         MeshMaterial3d(wall_right_material),
         Transform::from_translation(wall_ground + Vec3::new(0.42, 0.0, 0.0))
@@ -231,7 +237,8 @@ fn setup(
     // The table is a deliberately wide sprite over a smaller conceptual
     // footprint. Actors move through its ground position from both sides.
     let table_mesh = meshes.add(vertical_quad(Vec2::new(2.2, 1.45), full_texture_uvs()));
-    commands.spawn((ExperimentEntity,
+    commands.spawn((
+        ExperimentEntity,
         Mesh3d(table_mesh),
         MeshMaterial3d(table_material),
         Transform::from_translation(grid_to_world(Vec2::new(3.9, 3.9)))
@@ -247,7 +254,8 @@ fn setup(
         perceptual_roughness: 1.0,
         ..default()
     });
-    commands.spawn((ExperimentEntity,
+    commands.spawn((
+        ExperimentEntity,
         Mesh3d(trunk_mesh),
         MeshMaterial3d(trunk_material),
         Transform::from_translation(tree_ground + Vec3::Y * 0.65),
@@ -258,7 +266,8 @@ fn setup(
         perceptual_roughness: 1.0,
         ..default()
     });
-    commands.spawn((ExperimentEntity,
+    commands.spawn((
+        ExperimentEntity,
         Mesh3d(canopy_mesh),
         MeshMaterial3d(canopy_material),
         Transform::from_translation(tree_ground + Vec3::Y * 1.75)
@@ -266,7 +275,8 @@ fn setup(
     ));
 
     let atlas_frames = build_walk_frames(&mut meshes, Vec2::new(0.82, 1.22));
-    commands.spawn((ExperimentEntity,
+    commands.spawn((
+        ExperimentEntity,
         Mesh3d(atlas_frames.east[0].clone()),
         MeshMaterial3d(player_material.clone()),
         AnimatedActor {
@@ -278,7 +288,8 @@ fn setup(
         Transform::from_translation(grid_to_world(Vec2::new(1.0, 1.0)))
             .with_rotation(sprite_rotation),
     ));
-    commands.spawn((ExperimentEntity,
+    commands.spawn((
+        ExperimentEntity,
         Mesh3d(atlas_frames.west[0].clone()),
         MeshMaterial3d(player_material),
         AnimatedActor {
