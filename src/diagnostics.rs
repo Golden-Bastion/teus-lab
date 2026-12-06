@@ -2,10 +2,7 @@
 
 use bevy::{
     prelude::*,
-    render::{
-        ExtractSchedule, MainWorld, RenderApp,
-        renderer::RenderAdapterInfo,
-    },
+    render::{renderer::RenderAdapterInfo, ExtractSchedule, MainWorld, RenderApp},
 };
 
 use crate::lab::LabUiEntity;
@@ -36,13 +33,8 @@ impl Plugin for LabDiagnosticsPlugin {
     }
 }
 
-fn extract_graphics_adapter(
-    adapter: Res<RenderAdapterInfo>,
-    mut main_world: ResMut<MainWorld>,
-) {
-    if !adapter.is_changed()
-        && main_world.contains_resource::<GraphicsAdapterDiagnostics>()
-    {
+fn extract_graphics_adapter(adapter: Res<RenderAdapterInfo>, mut main_world: ResMut<MainWorld>) {
+    if !adapter.is_changed() && main_world.contains_resource::<GraphicsAdapterDiagnostics>() {
         return;
     }
 
