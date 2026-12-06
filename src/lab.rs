@@ -3,7 +3,12 @@
 use std::fs;
 use std::path::PathBuf;
 
-use bevy::prelude::*;
+use bevy::{
+    picking::hover::Hovered,
+    prelude::*,
+    ui::Pressed,
+    ui_widgets::{observe, Activate, Button},
+};
 
 #[derive(States, Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub(crate) enum LabScreen {
@@ -20,9 +25,6 @@ pub(crate) struct ExperimentEntity;
 #[derive(Component)]
 struct LabUiEntity;
 
-#[derive(Component)]
-struct ExperimentChoice(LabScreen);
-
 #[derive(Resource, Default)]
 struct LastExperiment(Option<LabScreen>);
 
@@ -38,10 +40,7 @@ impl Plugin for LabShellPlugin {
             .init_resource::<ActiveExperiment>()
             .add_systems(Startup, load_last_experiment)
             .add_systems(OnEnter(LabScreen::Home), setup_home)
-            .add_systems(
-                Update,
-                (handle_home_buttons, handle_return_to_home, handle_escape),
-            )
+            .add_systems(Update, (update_button_appearance, handle_escape))
             .add_systems(OnExit(LabScreen::Home), cleanup_ui)
             .add_systems(
                 OnEnter(LabScreen::SpatialRenderer),
@@ -159,6 +158,7 @@ fn spawn_choice(parent: &mut ChildSpawnerCommands, label: &str, screen: LabScree
     parent
         .spawn((
             Button,
+            Hovered::default(),
             Node {
                 width: Val::Px(340.0),
                 min_height: Val::Px(54.0),
@@ -168,7 +168,14 @@ fn spawn_choice(parent: &mut ChildSpawnerCommands, label: &str, screen: LabScree
                 ..default()
             },
             BackgroundColor(Color::srgb(0.12, 0.14, 0.17)),
-            ExperimentChoice(screen),
+            observe(
+                move |_activate: On<Activate>,
+                      mut next: ResMut<NextState<LabScreen>>,
+                      mut last: ResMut<LastExperiment>| {
+                    save_last_experiment(screen, &mut last);
+                    next.set(screen);
+                },
+            ),
         ))
         .with_children(|button| {
             button.spawn((
@@ -196,7 +203,10 @@ fn remember_active(screen: Res<State<LabScreen>>, mut active: ResMut<ActiveExper
     active.0 = Some(*screen.get());
 }
 
-fn restart_experiment(active: Res<ActiveExperiment>, mut next: ResMut<NextState<LabScreen>>) {
+fn restart_experiment(
+    active: Res<ActiveExperiment>,
+    mut next: ResMut<NextState<LabScreen>>,
+) {
     if let Some(screen) = active.0 {
         next.set(screen);
     } else {
@@ -205,20 +215,15 @@ fn restart_experiment(active: Res<ActiveExperiment>, mut next: ResMut<NextState<
 }
 
 fn setup_navigation(mut commands: Commands, screen: Res<State<LabScreen>>) {
-    commands.spawn((
-        Camera2d,
-        Camera {
-            order: 1,
-            ..default()
-        },
-        LabUiEntity,
-    ));
+    commands.spawn((Camera2d, Camera { order: 1, ..default() }, LabUiEntity));
     commands
         .spawn((
             Node {
                 position_type: PositionType::Absolute,
                 left: Val::Px(16.0),
                 top: Val::Px(16.0),
+                flex_direction: FlexDirection::Column,
+                row_gap: Val::Px(8.0),
                 ..default()
             },
             LabUiEntity,
@@ -226,6 +231,7 @@ fn setup_navigation(mut commands: Commands, screen: Res<State<LabScreen>>) {
         .with_children(|root| {
             root.spawn((
                 Button,
+                Hovered::default(),
                 Node {
                     min_width: Val::Px(150.0),
                     min_height: Val::Px(48.0),
@@ -235,7 +241,11 @@ fn setup_navigation(mut commands: Commands, screen: Res<State<LabScreen>>) {
                     ..default()
                 },
                 BackgroundColor(Color::srgb(0.12, 0.14, 0.17)),
-                ExperimentChoice(LabScreen::Home),
+                observe(
+                    |_activate: On<Activate>, mut next: ResMut<NextState<LabScreen>>| {
+                        next.set(LabScreen::Home);
+                    },
+                ),
             ))
             .with_children(|button| {
                 button.spawn((
@@ -249,6 +259,7 @@ fn setup_navigation(mut commands: Commands, screen: Res<State<LabScreen>>) {
             });
             root.spawn((
                 Button,
+                Hovered::default(),
                 Node {
                     min_width: Val::Px(150.0),
                     min_height: Val::Px(48.0),
@@ -258,7 +269,11 @@ fn setup_navigation(mut commands: Commands, screen: Res<State<LabScreen>>) {
                     ..default()
                 },
                 BackgroundColor(Color::srgb(0.12, 0.14, 0.17)),
-                ExperimentChoice(LabScreen::Restarting),
+                observe(
+                    |_activate: On<Activate>, mut next: ResMut<NextState<LabScreen>>| {
+                        next.set(LabScreen::Restarting);
+                    },
+                ),
             ))
             .with_children(|button| {
                 button.spawn((
@@ -274,41 +289,15 @@ fn setup_navigation(mut commands: Commands, screen: Res<State<LabScreen>>) {
     info!("Entered lab experiment screen: {:?}", screen.get());
 }
 
-fn handle_home_buttons(
-    mut interactions: Query<
-        (&Interaction, &ExperimentChoice, &mut BackgroundColor),
-        (Changed<Interaction>, With<Button>),
-    >,
-    mut next: ResMut<NextState<LabScreen>>,
-    mut last: ResMut<LastExperiment>,
+fn update_button_appearance(
+    mut buttons: Query<(&Hovered, Has<Pressed>, &mut BackgroundColor), With<Button>>,
 ) {
-    for (interaction, choice, mut color) in &mut interactions {
-        match *interaction {
-            Interaction::Pressed => {
-                *color = BackgroundColor(Color::srgb(0.22, 0.25, 0.29));
-                if matches!(choice.0, LabScreen::SpatialRenderer | LabScreen::Physics) {
-                    save_last_experiment(choice.0, &mut last);
-                }
-                next.set(choice.0);
-            }
-            Interaction::Hovered => {
-                *color = BackgroundColor(Color::srgb(0.17, 0.2, 0.24));
-            }
-            Interaction::None => {
-                *color = BackgroundColor(Color::srgb(0.12, 0.14, 0.17));
-            }
-        }
-    }
-}
-
-fn handle_return_to_home(
-    interactions: Query<(&Interaction, &ExperimentChoice), (Changed<Interaction>, With<Button>)>,
-    mut next: ResMut<NextState<LabScreen>>,
-) {
-    for (interaction, choice) in &interactions {
-        if *interaction == Interaction::Pressed && choice.0 == LabScreen::Home {
-            next.set(LabScreen::Home);
-        }
+    for (hovered, pressed, mut color) in &mut buttons {
+        *color = match (hovered.get(), pressed) {
+            (_, true) => BackgroundColor(Color::srgb(0.22, 0.25, 0.29)),
+            (true, false) => BackgroundColor(Color::srgb(0.17, 0.2, 0.24)),
+            (false, false) => BackgroundColor(Color::srgb(0.12, 0.14, 0.17)),
+        };
     }
 }
 
