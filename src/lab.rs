@@ -212,16 +212,17 @@ fn restart_experiment(active: Res<ActiveExperiment>, mut next: ResMut<NextState<
     }
 }
 
+fn experiment_overlay_camera() -> Camera {
+    Camera {
+        order: 1,
+        clear_color: ClearColorConfig::None,
+        ..default()
+    }
+}
+
 fn setup_navigation(mut commands: Commands, screen: Res<State<LabScreen>>) {
     crate::diagnostics::spawn_panel(&mut commands);
-    commands.spawn((
-        Camera2d,
-        Camera {
-            order: 1,
-            ..default()
-        },
-        LabUiEntity,
-    ));
+    commands.spawn((Camera2d, experiment_overlay_camera(), LabUiEntity));
     commands
         .spawn((
             Node {
@@ -341,6 +342,14 @@ fn cleanup_experiment(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn experiment_ui_camera_preserves_the_scene_rendered_below_it() {
+        let camera = experiment_overlay_camera();
+
+        assert_eq!(camera.order, 1);
+        assert!(matches!(camera.clear_color, ClearColorConfig::None));
+    }
 
     #[test]
     fn experiment_selection_round_trips_through_stable_keys() {
