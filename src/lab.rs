@@ -222,11 +222,7 @@ fn experiment_overlay_camera() -> Camera {
 
 fn setup_navigation(mut commands: Commands, screen: Res<State<LabScreen>>) {
     crate::diagnostics::spawn_panel(&mut commands);
-    commands.spawn((
-        Camera2d,
-        experiment_overlay_camera(),
-        LabUiEntity,
-    ));
+    commands.spawn((Camera2d, experiment_overlay_camera(), LabUiEntity));
     commands
         .spawn((
             Node {
