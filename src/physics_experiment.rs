@@ -32,7 +32,7 @@ fn setup_course(
         ExperimentEntity,
         DirectionalLight {
             illuminance: 12_000.0,
-            shadows_enabled: !cfg!(feature = "no-shadow-maps"),
+            shadow_maps_enabled: !cfg!(feature = "no-shadow-maps"),
             ..default()
         },
         Transform::from_xyz(8.0, 14.0, 6.0).looking_at(Vec3::ZERO, Vec3::Y),
