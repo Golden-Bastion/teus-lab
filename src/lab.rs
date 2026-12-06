@@ -55,22 +55,32 @@ fn selection_path() -> PathBuf {
     crate::prototype::config_directory().join(".teus-lab-last-experiment")
 }
 
+fn experiment_key(screen: LabScreen) -> Option<&'static str> {
+    match screen {
+        LabScreen::SpatialRenderer => Some("spatial-renderer"),
+        LabScreen::Physics => Some("physics"),
+        LabScreen::Home | LabScreen::Restarting => None,
+    }
+}
+
+fn parse_experiment_key(value: &str) -> Option<LabScreen> {
+    match value.trim() {
+        "spatial-renderer" => Some(LabScreen::SpatialRenderer),
+        "physics" => Some(LabScreen::Physics),
+        _ => None,
+    }
+}
+
 fn load_last_experiment(mut last: ResMut<LastExperiment>) {
     let Ok(value) = fs::read_to_string(selection_path()) else {
         return;
     };
-    last.0 = match value.trim() {
-        "spatial-renderer" => Some(LabScreen::SpatialRenderer),
-        "physics" => Some(LabScreen::Physics),
-        _ => None,
-    };
+    last.0 = parse_experiment_key(&value);
 }
 
 fn save_last_experiment(screen: LabScreen, last: &mut LastExperiment) {
-    let value = match screen {
-        LabScreen::SpatialRenderer => "spatial-renderer",
-        LabScreen::Physics => "physics",
-        LabScreen::Home => return,
+    let Some(value) = experiment_key(screen) else {
+        return;
     };
     if let Err(error) = fs::write(selection_path(), value) {
         warn!("Could not save the last experiment selection: {error}");
@@ -320,5 +330,29 @@ fn cleanup_experiment(
     }
     for entity in &ui_entities {
         commands.entity(entity).despawn();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn experiment_selection_round_trips_through_stable_keys() {
+        assert_eq!(
+            parse_experiment_key(experiment_key(LabScreen::SpatialRenderer).unwrap()),
+            Some(LabScreen::SpatialRenderer)
+        );
+        assert_eq!(
+            parse_experiment_key(experiment_key(LabScreen::Physics).unwrap()),
+            Some(LabScreen::Physics)
+        );
+    }
+
+    #[test]
+    fn non_experiment_screens_are_not_persisted() {
+        assert_eq!(experiment_key(LabScreen::Home), None);
+        assert_eq!(experiment_key(LabScreen::Restarting), None);
+        assert_eq!(parse_experiment_key("unknown"), None);
     }
 }
