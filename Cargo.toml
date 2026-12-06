@@ -1,6 +1,6 @@
 [package]
 name = "teus-lab"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 license = "BUSL-1.1"
 authors = ["right-ward"]
@@ -31,12 +31,16 @@ bevy = { version = "=0.20.0", default-features = false, features = [
 ] }
 
 crashview = { git = "https://github.com/right-ward/crashview", rev = "c0d6606be0c0f22be1353efd20f48f85bb0d6d66", features = ["viewer", "tracing"] }
+avian3d = { version = "=0.8.0", default-features = false, features = ["3d", "default-collider", "parry-f32", "parallel"], optional = true }
+bevy_rapier3d = { version = "=0.37.0", default-features = false, features = ["dim3"], optional = true }
 
 [target.'cfg(target_os = "android")'.dependencies]
 jni = "=0.22.4"
 
 [features]
 no-shadow-maps = []
+physics-avian = ["dep:avian3d"]
+physics-rapier = ["dep:bevy_rapier3d"]
 
 [profile.dev]
 opt-level = 1
