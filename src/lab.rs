@@ -102,8 +102,7 @@ fn setup_home(mut commands: Commands, last: Res<LastExperiment>) {
                     ..default()
                 },
                 TextColor(Color::srgb(0.88, 0.88, 0.86)),
-                LabUiEntity,
-            ));
+                ));
             root.spawn((
                 Text::new("Select an experiment"),
                 TextFont {
@@ -111,8 +110,7 @@ fn setup_home(mut commands: Commands, last: Res<LastExperiment>) {
                     ..default()
                 },
                 TextColor(Color::srgb(0.65, 0.67, 0.69)),
-                LabUiEntity,
-            ));
+                ));
             let remembered = match last.0 {
                 Some(LabScreen::SpatialRenderer) => "Last used: Spatial renderer",
                 Some(LabScreen::Physics) => "Last used: Physics comparison",
@@ -125,8 +123,7 @@ fn setup_home(mut commands: Commands, last: Res<LastExperiment>) {
                     ..default()
                 },
                 TextColor(Color::srgb(0.55, 0.58, 0.61)),
-                LabUiEntity,
-            ));
+                ));
             spawn_choice(root, "Spatial renderer", LabScreen::SpatialRenderer);
             #[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
             spawn_choice(root, physics_label(), LabScreen::Physics);
@@ -138,8 +135,7 @@ fn setup_home(mut commands: Commands, last: Res<LastExperiment>) {
                     ..default()
                 },
                 TextColor(Color::srgb(0.55, 0.58, 0.61)),
-                LabUiEntity,
-            ));
+                ));
         });
 }
 
@@ -157,7 +153,6 @@ fn spawn_choice(parent: &mut ChildSpawnerCommands, label: &str, screen: LabScree
             },
             BackgroundColor(Color::srgb(0.12, 0.14, 0.17)),
             ExperimentChoice(screen),
-            LabUiEntity,
         ))
         .with_children(|button| {
             button.spawn((
@@ -167,8 +162,7 @@ fn spawn_choice(parent: &mut ChildSpawnerCommands, label: &str, screen: LabScree
                     ..default()
                 },
                 TextColor(Color::srgb(0.9, 0.9, 0.88)),
-                LabUiEntity,
-            ));
+                ));
         });
 }
 
@@ -222,8 +216,7 @@ fn setup_navigation(mut commands: Commands, screen: Res<State<LabScreen>>) {
                 },
                 BackgroundColor(Color::srgb(0.12, 0.14, 0.17)),
                 ExperimentChoice(LabScreen::Home),
-                LabUiEntity,
-            ))
+                ))
             .with_children(|button| {
                 button.spawn((
                     Text::new("Return to lab"),
@@ -232,8 +225,7 @@ fn setup_navigation(mut commands: Commands, screen: Res<State<LabScreen>>) {
                         ..default()
                     },
                     TextColor(Color::srgb(0.9, 0.9, 0.88)),
-                    LabUiEntity,
-                ));
+                        ));
             });
             root.spawn((
                 Button,
@@ -247,8 +239,7 @@ fn setup_navigation(mut commands: Commands, screen: Res<State<LabScreen>>) {
                 },
                 BackgroundColor(Color::srgb(0.12, 0.14, 0.17)),
                 ExperimentChoice(LabScreen::Restarting),
-                LabUiEntity,
-            ))
+                ))
             .with_children(|button| {
                 button.spawn((
                     Text::new("Restart experiment"),
@@ -257,8 +248,7 @@ fn setup_navigation(mut commands: Commands, screen: Res<State<LabScreen>>) {
                         ..default()
                     },
                     TextColor(Color::srgb(0.9, 0.9, 0.88)),
-                    LabUiEntity,
-                ));
+                        ));
             });
         });
     info!("Entered lab experiment screen: {:?}", screen.get());
