@@ -23,7 +23,7 @@ pub(crate) enum LabScreen {
 pub(crate) struct ExperimentEntity;
 
 #[derive(Component)]
-struct LabUiEntity;
+pub(crate) struct LabUiEntity;
 
 #[derive(Resource, Default)]
 struct LastExperiment(Option<LabScreen>);
@@ -95,6 +95,7 @@ fn save_last_experiment(screen: LabScreen, last: &mut LastExperiment) {
 
 fn setup_home(mut commands: Commands, last: Res<LastExperiment>) {
     commands.spawn((Camera2d, LabUiEntity));
+    crate::diagnostics::spawn_panel(&mut commands);
     commands
         .spawn((
             Node {
@@ -212,6 +213,7 @@ fn restart_experiment(active: Res<ActiveExperiment>, mut next: ResMut<NextState<
 }
 
 fn setup_navigation(mut commands: Commands, screen: Res<State<LabScreen>>) {
+    crate::diagnostics::spawn_panel(&mut commands);
     commands.spawn((
         Camera2d,
         Camera {
