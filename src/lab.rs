@@ -113,7 +113,7 @@ fn setup_home(mut commands: Commands, last: Res<LastExperiment>) {
             root.spawn((
                 Text::new("TEUS LAB"),
                 TextFont {
-                    font_size: 38.0,
+                    font_size: FontSize::Px(38.0),
                     ..default()
                 },
                 TextColor(Color::srgb(0.88, 0.88, 0.86)),
@@ -121,7 +121,7 @@ fn setup_home(mut commands: Commands, last: Res<LastExperiment>) {
             root.spawn((
                 Text::new("Select an experiment"),
                 TextFont {
-                    font_size: 20.0,
+                    font_size: FontSize::Px(20.0),
                     ..default()
                 },
                 TextColor(Color::srgb(0.65, 0.67, 0.69)),
@@ -134,7 +134,7 @@ fn setup_home(mut commands: Commands, last: Res<LastExperiment>) {
             root.spawn((
                 Text::new(remembered),
                 TextFont {
-                    font_size: 15.0,
+                    font_size: FontSize::Px(15.0),
                     ..default()
                 },
                 TextColor(Color::srgb(0.55, 0.58, 0.61)),
@@ -146,7 +146,7 @@ fn setup_home(mut commands: Commands, last: Res<LastExperiment>) {
             root.spawn((
                 Text::new("Physics comparison: build with physics-avian or physics-rapier"),
                 TextFont {
-                    font_size: 14.0,
+                    font_size: FontSize::Px(14.0),
                     ..default()
                 },
                 TextColor(Color::srgb(0.55, 0.58, 0.61)),
@@ -181,7 +181,7 @@ fn spawn_choice(parent: &mut ChildSpawnerCommands, label: &str, screen: LabScree
             button.spawn((
                 Text::new(label),
                 TextFont {
-                    font_size: 19.0,
+                    font_size: FontSize::Px(19.0),
                     ..default()
                 },
                 TextColor(Color::srgb(0.9, 0.9, 0.88)),
@@ -251,7 +251,7 @@ fn setup_navigation(mut commands: Commands, screen: Res<State<LabScreen>>) {
                 button.spawn((
                     Text::new("Return to lab"),
                     TextFont {
-                        font_size: 17.0,
+                        font_size: FontSize::Px(17.0),
                         ..default()
                     },
                     TextColor(Color::srgb(0.9, 0.9, 0.88)),
@@ -279,7 +279,7 @@ fn setup_navigation(mut commands: Commands, screen: Res<State<LabScreen>>) {
                 button.spawn((
                     Text::new("Restart experiment"),
                     TextFont {
-                        font_size: 17.0,
+                        font_size: FontSize::Px(17.0),
                         ..default()
                     },
                     TextColor(Color::srgb(0.9, 0.9, 0.88)),
