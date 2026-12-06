@@ -48,26 +48,26 @@ fn setup_course(
 
     let ramp_transform = Transform::from_xyz(-3.0, 0.32, -1.5)
         .with_rotation(Quat::from_rotation_z(-20.0_f32.to_radians()));
-    commands.spawn((
+    commands.spawn((ExperimentEntity,
         Name::new("Physics course ramp"),
         Mesh3d(meshes.add(Cuboid::new(3.0, 0.25, 2.0))),
         MeshMaterial3d(obstacle_material.clone()),
         ramp_transform,
     ));
 
-    commands.spawn((
+    commands.spawn((ExperimentEntity,
         Name::new("Physics course low step"),
         Mesh3d(meshes.add(Cuboid::new(0.6, 0.25, 1.2))),
         MeshMaterial3d(obstacle_material.clone()),
         Transform::from_xyz(2.0, 0.125, -1.5),
     ));
-    commands.spawn((
+    commands.spawn((ExperimentEntity,
         Name::new("Physics course high step"),
         Mesh3d(meshes.add(Cuboid::new(0.6, 0.5, 1.2))),
         MeshMaterial3d(obstacle_material.clone()),
         Transform::from_xyz(2.8, 0.25, -1.5),
     ));
-    commands.spawn((
+    commands.spawn((ExperimentEntity,
         Name::new("Physics course wall"),
         Mesh3d(meshes.add(Cuboid::new(0.25, 1.8, 4.0))),
         MeshMaterial3d(obstacle_material),
@@ -91,39 +91,39 @@ mod backend {
         meshes: &mut Assets<Mesh>,
         dynamic_material: Handle<StandardMaterial>,
     ) {
-        commands.spawn((
+        commands.spawn((ExperimentEntity,
             Name::new("Physics floor collider"),
             RigidBody::Static,
             Collider::cuboid(18.0, 0.16, 18.0),
             Transform::from_xyz(0.0, -0.08, 0.0),
         ));
-        commands.spawn((
+        commands.spawn((ExperimentEntity,
             Name::new("Physics ramp collider"),
             RigidBody::Static,
             Collider::cuboid(3.0, 0.25, 2.0),
             Transform::from_xyz(-3.0, 0.32, -1.5)
                 .with_rotation(Quat::from_rotation_z(-20.0_f32.to_radians())),
         ));
-        commands.spawn((
+        commands.spawn((ExperimentEntity,
             Name::new("Physics low-step collider"),
             RigidBody::Static,
             Collider::cuboid(0.6, 0.25, 1.2),
             Transform::from_xyz(2.0, 0.125, -1.5),
         ));
-        commands.spawn((
+        commands.spawn((ExperimentEntity,
             Name::new("Physics high-step collider"),
             RigidBody::Static,
             Collider::cuboid(0.6, 0.5, 1.2),
             Transform::from_xyz(2.8, 0.25, -1.5),
         ));
-        commands.spawn((
+        commands.spawn((ExperimentEntity,
             Name::new("Physics wall collider"),
             RigidBody::Static,
             Collider::cuboid(0.25, 1.8, 4.0),
             Transform::from_xyz(0.5, 0.9, 2.5),
         ));
 
-        commands.spawn((
+        commands.spawn((ExperimentEntity,
             Name::new("Physics sphere body"),
             RigidBody::Dynamic,
             Mesh3d(meshes.add(Sphere::new(0.35))),
@@ -132,7 +132,7 @@ mod backend {
             Restitution::new(0.1),
             Transform::from_xyz(-3.0, 3.0, -1.5),
         ));
-        commands.spawn((
+        commands.spawn((ExperimentEntity,
             Name::new("Physics capsule body"),
             RigidBody::Dynamic,
             Mesh3d(meshes.add(Capsule3d::new(0.25, 0.6))),
@@ -141,7 +141,7 @@ mod backend {
             Restitution::new(0.1),
             Transform::from_xyz(0.0, 3.5, 2.5),
         ));
-        commands.spawn((
+        commands.spawn((ExperimentEntity,
             Name::new("Physics box body"),
             RigidBody::Dynamic,
             Mesh3d(meshes.add(Cuboid::new(0.6, 0.6, 0.6))),
@@ -169,39 +169,39 @@ mod backend {
         meshes: &mut Assets<Mesh>,
         dynamic_material: Handle<StandardMaterial>,
     ) {
-        commands.spawn((
+        commands.spawn((ExperimentEntity,
             Name::new("Physics floor collider"),
             RigidBody::Fixed,
             Collider::cuboid(9.0, 0.08, 9.0),
             Transform::from_xyz(0.0, -0.08, 0.0),
         ));
-        commands.spawn((
+        commands.spawn((ExperimentEntity,
             Name::new("Physics ramp collider"),
             RigidBody::Fixed,
             Collider::cuboid(1.5, 0.125, 1.0),
             Transform::from_xyz(-3.0, 0.32, -1.5)
                 .with_rotation(Quat::from_rotation_z(-20.0_f32.to_radians())),
         ));
-        commands.spawn((
+        commands.spawn((ExperimentEntity,
             Name::new("Physics low-step collider"),
             RigidBody::Fixed,
             Collider::cuboid(0.3, 0.125, 0.6),
             Transform::from_xyz(2.0, 0.125, -1.5),
         ));
-        commands.spawn((
+        commands.spawn((ExperimentEntity,
             Name::new("Physics high-step collider"),
             RigidBody::Fixed,
             Collider::cuboid(0.3, 0.25, 0.6),
             Transform::from_xyz(2.8, 0.25, -1.5),
         ));
-        commands.spawn((
+        commands.spawn((ExperimentEntity,
             Name::new("Physics wall collider"),
             RigidBody::Fixed,
             Collider::cuboid(0.125, 0.9, 2.0),
             Transform::from_xyz(0.5, 0.9, 2.5),
         ));
 
-        commands.spawn((
+        commands.spawn((ExperimentEntity,
             Name::new("Physics sphere body"),
             RigidBody::Dynamic,
             Mesh3d(meshes.add(Sphere::new(0.35))),
@@ -210,7 +210,7 @@ mod backend {
             Restitution::coefficient(0.1),
             Transform::from_xyz(-3.0, 3.0, -1.5),
         ));
-        commands.spawn((
+        commands.spawn((ExperimentEntity,
             Name::new("Physics capsule body"),
             RigidBody::Dynamic,
             Mesh3d(meshes.add(Capsule3d::new(0.25, 0.6))),
@@ -219,7 +219,7 @@ mod backend {
             Restitution::coefficient(0.1),
             Transform::from_xyz(0.0, 3.5, 2.5),
         ));
-        commands.spawn((
+        commands.spawn((ExperimentEntity,
             Name::new("Physics box body"),
             RigidBody::Dynamic,
             Mesh3d(meshes.add(Cuboid::new(0.6, 0.6, 0.6))),
