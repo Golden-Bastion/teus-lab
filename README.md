@@ -10,7 +10,7 @@ The last selected experiment is remembered in app-private storage on Android, an
 
 The shell is responsible for application startup, experiment selection, navigation, lifecycle cleanup, and shared device/graphics diagnostics. Experiment modules own their own scenes and systems. New experiments should be added as independent plugins rather than changing the application's startup path.
 
-A diagnostics panel is visible on the home screen and during experiments. It reports the platform and architecture, selected graphics adapter, wgpu backend, adapter type, driver details, and vendor/device identifiers. Adapter information is read from Bevy's active renderer; it is not inferred from the operating system or a manually selected backend.
+A diagnostics panel is visible on the home screen and during experiments. It reports the desktop platform or Android manufacturer/model, architecture, selected graphics adapter, wgpu backend, adapter type, driver details, and vendor/device identifiers. Adapter information is read from Bevy's active renderer; it is not inferred from the operating system or a manually selected backend.
 
 ## Available experiments
 
