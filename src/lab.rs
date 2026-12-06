@@ -52,11 +52,7 @@ impl Plugin for LabShellPlugin {
 }
 
 fn selection_path() -> PathBuf {
-    let root = std::env::var_os("TEUS_LAB_CONFIG_DIR")
-        .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(PathBuf::from))
-        .unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")));
-    root.join(".teus-lab-last-experiment")
+    crate::prototype::config_directory().join(".teus-lab-last-experiment")
 }
 
 fn load_last_experiment(mut last: ResMut<LastExperiment>) {
