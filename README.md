@@ -35,6 +35,19 @@ The shared course includes a floor, ramp, two step heights, a wall, and falling 
 
 This is a backend feasibility test, not a production decision or player-controller bake-off. Android runtime stability and performance still require direct testing on representative hardware.
 
+## Physics backend comparison
+
+TEUS Lab can run the same collision test course with either Avian 0.8 or Rapier 0.37. Select one backend per build:
+
+```sh
+cargo run --features physics-avian
+cargo run --features physics-rapier
+```
+
+The course includes a floor, ramp, two step heights, a wall, and falling sphere, capsule, and box bodies. The default build remains renderer-only. See [the physics experiment protocol](docs/PHYSICS-BACKEND-EXPERIMENT.md) for the comparison criteria and observation checklist.
+
+This is a backend feasibility test, not a production decision. The player-controller comparison remains a separate step.
+
 ## Run on desktop
 
 ```sh
