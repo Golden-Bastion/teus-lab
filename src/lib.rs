@@ -1,4 +1,8 @@
+mod physics_experiment;
 mod prototype;
+
+#[cfg(all(feature = "physics-avian", feature = "physics-rapier"))]
+compile_error!("Select only one physics backend: physics-avian or physics-rapier.");
 
 pub fn run() {
     let crashview_config = crashview::Config::new("TEUS Lab", env!("CARGO_PKG_VERSION"));

@@ -17,6 +17,8 @@ This repository is an isolated graphics experimentation environment for The Ever
 - Preserve the build option for compiling with shadow maps disabled.
 - Document configurations, tested hardware, graphics backend, logs, results, and unresolved questions.
 - Keep a known-good configuration available when changing rendering settings.
+- Keep optional physics backend experiments isolated behind explicit Cargo features; compare one backend per build.
+- Do not select or port a physics backend into TEUS based only on desktop builds or API preference; require representative Android runtime observations.
 
 ## Validation and CI caching
 

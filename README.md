@@ -22,6 +22,19 @@ This replaces Bevy 0.20's general-purpose defaults of a 2048 × 2048 map, four c
 
 The first Samsung Galaxy A12 test (PowerVR Rogue GE8320, Vulkan) reported GPU out-of-memory with shadows enabled; the same scene ran with the `no-shadow-maps` feature. The failing allocation was not identified. This reduced configuration is an experiment to test whether the default shadow allocation was excessive, not a confirmed device fix. Record the device result and any visual or performance trade-offs after retesting.
 
+## Physics backend comparison
+
+TEUS Lab can run the same collision test course with either Avian 0.8 or Rapier 0.37. Select one backend per build:
+
+```sh
+cargo run --features physics-avian
+cargo run --features physics-rapier
+```
+
+The course includes a floor, ramp, two step heights, a wall, and falling sphere, capsule, and box bodies. The default build remains renderer-only. See [the physics experiment protocol](docs/PHYSICS-BACKEND-EXPERIMENT.md) for the comparison criteria and observation checklist.
+
+This is a backend feasibility test, not a production decision. The player-controller comparison remains a separate step.
+
 ## Run on desktop
 
 ```sh
@@ -33,9 +46,9 @@ cargo clippy --all-targets -- -D warnings
 
 ## Android
 
-The Android project is under `android/`. The Android APK workflow produces installable debug-signed APKs for ARM64 and x86_64 and exposes a `no_shadow_maps` switch. The activity copies `data/assets/` into app-private storage before Bevy starts; the native prototype reads from that copy.
+The Android project is under `android/`. The Android APK workflow produces installable debug-signed APKs for ARM64 and x86_64 and exposes independent `no_shadow_maps` and `physics_backend` choices. The activity copies `data/assets/` into app-private storage before Bevy starts; the native prototype reads from that copy.
 
-Use the **Android APK** workflow's `workflow_dispatch` action to choose the ABI and shadow-map variant.
+Use the **Android APK** workflow's `workflow_dispatch` action to choose the ABI, physics backend, and shadow-map variant.
 
 ## CI and build caches
 
@@ -50,7 +63,8 @@ Manual desktop builds keep reusable Rust caches per target. Android builds keep 
 3. Keep desktop and Android paths independently selectable.
 4. Record hardware, graphics backend, configuration, logs, results, and unresolved questions.
 5. Keep both shadow-enabled and no-shadow variants until shadow feasibility is resolved.
-6. Do not port experimental code into TEUS without an explicit integration decision.
+6. Build and compare one physics backend at a time; keep the renderer-only configuration available.
+7. Do not port experimental code into TEUS without an explicit integration decision.
 
 ## Asset provenance and licensing
 

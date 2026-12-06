@@ -29,6 +29,15 @@ on:
         required: false
         default: false
         type: boolean
+      physics_backend:
+        description: Physics backend for the collision test course
+        required: true
+        default: none
+        type: choice
+        options:
+          - none
+          - avian
+          - rapier
 
 concurrency:
   group: teus-lab-ci-${{ github.event.pull_request.number || github.ref }}
@@ -128,6 +137,12 @@ jobs:
       - name: Run tests without shadows
         run: cargo test --no-fail-fast --features no-shadow-maps
 
+      - name: Test Avian backend
+        run: cargo test --no-fail-fast --features physics-avian
+
+      - name: Test Rapier backend
+        run: cargo test --no-fail-fast --features physics-rapier
+
   clippy:
     name: Clippy
     if: github.event_name == 'pull_request'
@@ -155,6 +170,12 @@ jobs:
 
       - name: Run Clippy
         run: cargo clippy --all-targets -- -D warnings
+
+      - name: Run Clippy with Avian
+        run: cargo clippy --all-targets --features physics-avian -- -D warnings
+
+      - name: Run Clippy with Rapier
+        run: cargo clippy --all-targets --features physics-rapier -- -D warnings
 
   desktop-build:
     name: Desktop build
@@ -185,6 +206,7 @@ jobs:
         env:
           REQUESTED_TARGET: ${{ inputs.target }}
           NO_SHADOW_MAPS: ${{ inputs.no_shadow_maps }}
+          PHYSICS_BACKEND: ${{ inputs.physics_backend }}
         run: |
           set -euo pipefail
           case "$REQUESTED_TARGET" in
@@ -195,15 +217,25 @@ jobs:
           esac
           rustup target add "$target"
           args=(build --release --target "$target")
+          features=()
           if [[ "$NO_SHADOW_MAPS" == "true" ]]; then
-            args+=(--features no-shadow-maps)
+            features+=(no-shadow-maps)
+          fi
+          case "$PHYSICS_BACKEND" in
+            none) ;;
+            avian|rapier) features+=("physics-$PHYSICS_BACKEND") ;;
+            *) echo "Unsupported physics backend: $PHYSICS_BACKEND"; exit 1 ;;
+          esac
+          if (("${#features[@]}" > 0)); then
+            feature_list=$(IFS=,; echo "${features[*]}")
+            args+=(--features "$feature_list")
           fi
           cargo "${args[@]}"
 
       - name: Upload desktop binary
         uses: actions/upload-artifact@v7.0.1
         with:
-          name: teus-lab-${{ inputs.target }}
+          name: teus-lab-${{ inputs.target }}-${{ inputs.physics_backend }}
           path: |
             target/*/release/teus-lab
             target/*/release/teus-lab.exe
