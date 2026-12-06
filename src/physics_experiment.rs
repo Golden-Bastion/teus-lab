@@ -23,6 +23,20 @@ fn setup_course(
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
 ) {
+    commands.spawn((
+        ExperimentEntity,
+        Camera3d::default(),
+        Transform::from_xyz(11.0, 13.0, 11.0).looking_at(Vec3::ZERO, Vec3::Y),
+    ));
+    commands.spawn((
+        ExperimentEntity,
+        DirectionalLight {
+            illuminance: 12_000.0,
+            shadows_enabled: !cfg!(feature = "no-shadow-maps"),
+            ..default()
+        },
+        Transform::from_xyz(8.0, 14.0, 6.0).looking_at(Vec3::ZERO, Vec3::Y),
+    ));
     let floor_material = materials.add(StandardMaterial {
         base_color: Color::srgb(0.18, 0.19, 0.2),
         perceptual_roughness: 1.0,
