@@ -9,11 +9,12 @@ use std::path::PathBuf;
 
 use bevy::asset::RenderAssetUsages;
 use bevy::core_pipeline::tonemapping::Tonemapping;
-use bevy::image::{CompressedImageFormats, ImagePlugin, ImageSampler, ImageType};
+use bevy::image::{CompressedImageFormats, ImageSampler, ImageType};
 use bevy::light::{CascadeShadowConfig, CascadeShadowConfigBuilder, DirectionalLightShadowMap};
-use bevy::log::LogPlugin;
 use bevy::mesh::{Indices, PrimitiveTopology};
 use bevy::prelude::*;
+
+use crate::lab::{ExperimentEntity, LabScreen};
 
 const MAP_SIZE: u16 = 8;
 const ATLAS_COLUMNS: usize = 6;
@@ -39,38 +40,20 @@ struct AnimatedActor {
 #[derive(Component)]
 struct ShadowToggleLight;
 
-pub(crate) fn run() {
-    // Android supplies its native surface through GameActivity. The desktop
-    // prototype uses a fixed landscape window; both share the same renderer.
-    let default_plugins = DefaultPlugins
-        .set(ImagePlugin::default_nearest())
-        .set(LogPlugin {
-            custom_layer: |_| Some(Box::new(crashview::log_layer())),
-            ..default()
-        });
-    #[cfg(not(target_os = "android"))]
-    let default_plugins = default_plugins.set(WindowPlugin {
-        primary_window: Some(Window {
-            title: "TEUS Lab - Spatial 3D Renderer Prototype".to_string(),
-            resolution: (1280, 720).into(),
-            ..default()
-        }),
-        ..default()
-    });
+pub(crate) struct SpatialRendererPlugin;
 
-    App::new()
-        .insert_resource(ClearColor(Color::srgb(0.025, 0.03, 0.04)))
-        .add_plugins(default_plugins)
-        // Bevy's general-purpose 2048px/four-cascade/150-unit defaults are
-        // excessive for this small, fixed orthographic experiment.
-        .insert_resource(DirectionalLightShadowMap {
+impl Plugin for SpatialRendererPlugin {
+    fn build(&self, app: &mut App) {
+        app.insert_resource(DirectionalLightShadowMap {
             size: SHADOW_MAP_RESOLUTION,
         })
-        .add_plugins(crate::physics_experiment::PhysicsExperimentPlugin)
-        .add_plugins(crashview::viewer::CrashviewHealthyPlugin::default())
-        .add_systems(Startup, setup)
-        .add_systems(Update, (animate_actors, toggle_shadow_maps))
-        .run();
+        .add_systems(OnEnter(LabScreen::SpatialRenderer), setup)
+        .add_systems(
+            Update,
+            (animate_actors, toggle_shadow_maps)
+                .run_if(in_state(LabScreen::SpatialRenderer)),
+        );
+    }
 }
 
 fn shadow_cascade_config() -> CascadeShadowConfig {
@@ -91,7 +74,7 @@ fn setup(
     let camera_position = Vec3::new(10.0, 14.0, 10.0);
     let sprite_rotation = Quat::from_rotation_y(PI * 0.25);
 
-    commands.spawn((
+    commands.spawn((ExperimentEntity,
         Camera3d::default(),
         // The optional tonemapping LUT bundle is intentionally not enabled.
         // Use the direct output path instead of Bevy's LUT-backed default.
