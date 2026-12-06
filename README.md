@@ -8,7 +8,9 @@ The application starts at a stable experiment-selection screen. Experiments are 
 
 The last selected experiment is remembered in app-private storage on Android, and in the user's home directory on desktop (or the directory selected by `TEUS_LAB_CONFIG_DIR`). If that preference cannot be read or written, the lab still starts normally.
 
-The shell is responsible for application startup, experiment selection, navigation, and lifecycle cleanup. Experiment modules own their own scenes and systems. New experiments should be added as independent plugins rather than changing the application's startup path.
+The shell is responsible for application startup, experiment selection, navigation, lifecycle cleanup, and shared device/graphics diagnostics. Experiment modules own their own scenes and systems. New experiments should be added as independent plugins rather than changing the application's startup path.
+
+A diagnostics panel is visible on the home screen and during experiments. It reports the desktop platform or Android manufacturer/model, architecture, selected graphics adapter, wgpu backend, adapter type, driver details, and vendor/device identifiers. Adapter information is read from Bevy's active renderer; it is not inferred from the operating system or a manually selected backend.
 
 ## Available experiments
 

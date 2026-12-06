@@ -28,6 +28,12 @@ public final class MainActivity extends GameActivity {
         return new File(getFilesDir(), APP_DIRECTORY_NAME).getAbsolutePath();
     }
 
+    public String getNativeDeviceLabel() {
+        String manufacturer = android.os.Build.MANUFACTURER;
+        String model = android.os.Build.MODEL;
+        return manufacturer.equalsIgnoreCase(model) ? model : manufacturer + " " + model;
+    }
+
     private void prepareBundledAssets() {
         File root = new File(getFilesDir(), APP_DIRECTORY_NAME);
         File bundledAssets = new File(new File(root, "bundled"), "assets");

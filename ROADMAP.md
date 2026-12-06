@@ -7,10 +7,10 @@
 - [x] Remember the last selected experiment when the user-data path is writable.
 - [x] Register the spatial renderer and physics course as separate experiments.
 - [x] Keep the renderer-only baseline and optional Avian/Rapier feature selection.
+- [x] Show shared platform and graphics-adapter diagnostics on the home screen and in experiments.
 
 ## Next
 
-- [ ] Add shared device and graphics-backend diagnostics to the lab shell.
 - [ ] Add a reusable frame-time and resource observation overlay.
 - [ ] Add scenario registration within experiments for repeatable test cases.
 - [ ] Add a character-movement comparison to the physics experiment (grounding, slope limits, autostep, sliding, and collision response).
