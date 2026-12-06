@@ -137,7 +137,7 @@ mod backend {
             MeshMaterial3d(dynamic_material.clone()),
             Collider::capsule(0.25, 0.6),
             Restitution::new(0.1),
-            Transform::from_xyz(0.0, 3.5, 0.0),
+            Transform::from_xyz(0.0, 3.5, 2.5),
         ));
         commands.spawn((
             Name::new("Physics box body"),
