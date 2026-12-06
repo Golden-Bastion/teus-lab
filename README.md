@@ -6,7 +6,7 @@ TEUS Lab is a standalone development environment for rendering, physics, animati
 
 The application starts at a stable experiment-selection screen. Experiments are registered independently and run inside the same application lifecycle. Use the on-screen **Return to lab** control or Escape/Backspace to leave an experiment; use **Restart experiment** to relaunch the current one without restarting the app.
 
-The last selected experiment is remembered in the user's home directory (or the directory selected by `TEUS_LAB_CONFIG_DIR`). If that preference cannot be read or written, the lab still starts normally.
+The last selected experiment is remembered in app-private storage on Android, and in the user's home directory on desktop (or the directory selected by `TEUS_LAB_CONFIG_DIR`). If that preference cannot be read or written, the lab still starts normally.
 
 The shell is responsible for application startup, experiment selection, navigation, and lifecycle cleanup. Experiment modules own their own scenes and systems. New experiments should be added as independent plugins rather than changing the application's startup path.
 
