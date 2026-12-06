@@ -203,10 +203,7 @@ fn remember_active(screen: Res<State<LabScreen>>, mut active: ResMut<ActiveExper
     active.0 = Some(*screen.get());
 }
 
-fn restart_experiment(
-    active: Res<ActiveExperiment>,
-    mut next: ResMut<NextState<LabScreen>>,
-) {
+fn restart_experiment(active: Res<ActiveExperiment>, mut next: ResMut<NextState<LabScreen>>) {
     if let Some(screen) = active.0 {
         next.set(screen);
     } else {
@@ -215,7 +212,14 @@ fn restart_experiment(
 }
 
 fn setup_navigation(mut commands: Commands, screen: Res<State<LabScreen>>) {
-    commands.spawn((Camera2d, Camera { order: 1, ..default() }, LabUiEntity));
+    commands.spawn((
+        Camera2d,
+        Camera {
+            order: 1,
+            ..default()
+        },
+        LabUiEntity,
+    ));
     commands
         .spawn((
             Node {
