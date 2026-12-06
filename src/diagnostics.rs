@@ -69,7 +69,7 @@ pub(crate) fn spawn_panel(commands: &mut Commands) {
         ))
         .with_children(|panel| {
             panel.spawn((
-                Text::new("DEVICE  Detecting device…\\nGRAPHICS  Initializing renderer…"),
+                Text::new("DEVICE  Detecting device…\nGRAPHICS  Initializing renderer…"),
                 TextFont {
                     font_size: FontSize::Px(12.0),
                     ..default()
@@ -92,7 +92,6 @@ fn update_diagnostics_panel(
         }
     }
 }
-
 
 #[cfg(not(target_os = "android"))]
 fn platform_label() -> String {
@@ -141,7 +140,6 @@ fn diagnostics_text(
     platform: &str,
     adapter: Option<&GraphicsAdapterDiagnostics>,
 ) -> String {
-
     let Some(adapter) = adapter else {
         return format!("DEVICE  {platform}\nGRAPHICS  Initializing renderer…");
     };
