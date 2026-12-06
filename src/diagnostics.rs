@@ -116,9 +116,8 @@ fn android_device_label() -> Option<String> {
     let vm = unsafe { jni::vm::JavaVM::from_raw(vm_ptr) };
     vm.attach_current_thread(|env| -> jni::errors::Result<Option<String>> {
         let raw_activity = app.activity_as_ptr() as jni::sys::jobject;
-        let activity = unsafe {
-            env.as_cast_raw::<jni::refs::Global<jni::objects::JObject>>(&raw_activity)?
-        };
+        let activity =
+            unsafe { env.as_cast_raw::<jni::refs::Global<jni::objects::JObject>>(&raw_activity)? };
         let value = env.call_method(
             activity.as_ref(),
             jni::jni_str!("getNativeDeviceLabel"),
@@ -136,10 +135,7 @@ fn android_device_label() -> Option<String> {
     .flatten()
 }
 
-fn diagnostics_text(
-    platform: &str,
-    adapter: Option<&GraphicsAdapterDiagnostics>,
-) -> String {
+fn diagnostics_text(platform: &str, adapter: Option<&GraphicsAdapterDiagnostics>) -> String {
     let Some(adapter) = adapter else {
         return format!("DEVICE  {platform}\nGRAPHICS  Initializing renderer…");
     };
