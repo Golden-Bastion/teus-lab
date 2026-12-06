@@ -66,6 +66,7 @@ pub(crate) fn run() {
         .insert_resource(DirectionalLightShadowMap {
             size: SHADOW_MAP_RESOLUTION,
         })
+        .add_plugins(crate::physics_experiment::PhysicsExperimentPlugin)
         .add_plugins(crashview::viewer::CrashviewHealthyPlugin::default())
         .add_systems(Startup, setup)
         .add_systems(Update, (animate_actors, toggle_shadow_maps))
