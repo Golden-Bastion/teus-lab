@@ -280,10 +280,13 @@ fn cleanup_ui(mut commands: Commands, entities: Query<Entity, With<LabUiEntity>>
 
 fn cleanup_experiment(
     mut commands: Commands,
-    entities: Query<Entity, With<ExperimentEntity>>,
+    experiment_entities: Query<Entity, With<ExperimentEntity>>,
+    ui_entities: Query<Entity, With<LabUiEntity>>,
 ) {
-    for entity in &entities {
+    for entity in &experiment_entities {
         commands.entity(entity).despawn();
     }
-    cleanup_ui(commands, Query::default());
+    for entity in &ui_entities {
+        commands.entity(entity).despawn();
+    }
 }
