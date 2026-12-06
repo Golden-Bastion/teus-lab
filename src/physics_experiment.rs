@@ -5,13 +5,15 @@
 
 use bevy::prelude::*;
 
+use crate::lab::{ExperimentEntity, LabScreen};
+
 pub(crate) struct PhysicsExperimentPlugin;
 
 impl Plugin for PhysicsExperimentPlugin {
     fn build(&self, app: &mut App) {
         backend::install(app);
         #[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
-        app.add_systems(Startup, setup_course);
+        app.add_systems(OnEnter(LabScreen::Physics), setup_course);
     }
 }
 
@@ -37,7 +39,7 @@ fn setup_course(
         ..default()
     });
 
-    commands.spawn((
+    commands.spawn((ExperimentEntity,
         Name::new("Physics course floor"),
         Mesh3d(meshes.add(Cuboid::new(18.0, 0.16, 18.0))),
         MeshMaterial3d(floor_material),
