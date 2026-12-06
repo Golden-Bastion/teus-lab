@@ -55,22 +55,20 @@ impl Plugin for SpatialRendererPlugin {
     }
 }
 
+#[cfg(not(target_os = "android"))]
 pub(crate) fn config_directory() -> PathBuf {
-    #[cfg(not(target_os = "android"))]
-    {
-        return std::env::var_os("TEUS_LAB_CONFIG_DIR")
-            .map(PathBuf::from)
-            .or_else(|| std::env::var_os("HOME").map(PathBuf::from))
-            .unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")));
-    }
+    std::env::var_os("TEUS_LAB_CONFIG_DIR")
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(PathBuf::from))
+        .unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")))
+}
 
-    #[cfg(target_os = "android")]
-    {
-        android_game_root().unwrap_or_else(|error| {
-            warn!("Could not resolve Android app storage for lab preferences: {error}");
-            std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."))
-        })
-    }
+#[cfg(target_os = "android")]
+pub(crate) fn config_directory() -> PathBuf {
+    android_game_root().unwrap_or_else(|error| {
+        warn!("Could not resolve Android app storage for lab preferences: {error}");
+        std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."))
+    })
 }
 
 #[cfg(target_os = "android")]
