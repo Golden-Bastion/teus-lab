@@ -4,7 +4,7 @@ version = "0.2.0"
 edition = "2021"
 license = "BUSL-1.1"
 authors = ["right-ward"]
-description = "Standalone Bevy rendering experiments for The Ever-Unfolding Saga"
+description = "Standalone Bevy development and experimentation environment for The Ever-Unfolding Saga"
 publish = false
 
 [lib]
