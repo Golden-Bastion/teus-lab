@@ -18,6 +18,9 @@ struct GraphicsAdapterDiagnostics {
     device: u32,
 }
 
+#[derive(Resource)]
+struct DevicePlatform(String);
+
 #[derive(Component)]
 struct DiagnosticsText;
 
@@ -29,7 +32,8 @@ impl Plugin for LabDiagnosticsPlugin {
             render_app.add_systems(ExtractSchedule, extract_graphics_adapter);
         }
 
-        app.add_systems(Update, update_diagnostics_panel);
+        app.insert_resource(DevicePlatform(platform_label()))
+            .add_systems(Update, update_diagnostics_panel);
     }
 }
 
@@ -65,7 +69,7 @@ pub(crate) fn spawn_panel(commands: &mut Commands) {
         ))
         .with_children(|panel| {
             panel.spawn((
-                Text::new(diagnostics_text(None)),
+                Text::new("DEVICE  Detecting device…\\nGRAPHICS  Initializing renderer…"),
                 TextFont {
                     font_size: FontSize::Px(12.0),
                     ..default()
@@ -77,10 +81,11 @@ pub(crate) fn spawn_panel(commands: &mut Commands) {
 }
 
 fn update_diagnostics_panel(
+    platform: Res<DevicePlatform>,
     adapter: Option<Res<GraphicsAdapterDiagnostics>>,
     mut labels: Query<&mut Text, With<DiagnosticsText>>,
 ) {
-    let content = diagnostics_text(adapter.as_deref());
+    let content = diagnostics_text(&platform.0, adapter.as_deref());
     for mut label in &mut labels {
         if label.0 != content {
             label.0.clone_from(&content);
@@ -88,8 +93,54 @@ fn update_diagnostics_panel(
     }
 }
 
-fn diagnostics_text(adapter: Option<&GraphicsAdapterDiagnostics>) -> String {
-    let platform = format!("{} ({})", std::env::consts::OS, std::env::consts::ARCH);
+
+#[cfg(not(target_os = "android"))]
+fn platform_label() -> String {
+    format!("{} ({})", std::env::consts::OS, std::env::consts::ARCH)
+}
+
+#[cfg(target_os = "android")]
+fn platform_label() -> String {
+    let device = android_device_label().unwrap_or_else(|| "Android device".to_string());
+    format!("{device} ({})", std::env::consts::ARCH)
+}
+
+#[cfg(target_os = "android")]
+fn android_device_label() -> Option<String> {
+    let app = bevy::android::ANDROID_APP.get()?;
+    let vm_ptr = app.vm_as_ptr().cast::<jni::sys::JavaVM>();
+    if vm_ptr.is_null() {
+        return None;
+    }
+
+    // Bevy supplies the live VM pointer for the Android activity.
+    let vm = unsafe { jni::vm::JavaVM::from_raw(vm_ptr) };
+    vm.attach_current_thread(|env| -> jni::errors::Result<Option<String>> {
+        let raw_activity = app.activity_as_ptr() as jni::sys::jobject;
+        let activity = unsafe {
+            env.as_cast_raw::<jni::refs::Global<jni::objects::JObject>>(&raw_activity)?
+        };
+        let value = env.call_method(
+            activity.as_ref(),
+            jni::jni_str!("getNativeDeviceLabel"),
+            jni::jni_sig!("()Ljava/lang/String;"),
+            &[],
+        )?;
+        let object = value.l()?;
+        if object.as_raw().is_null() {
+            return Ok(None);
+        }
+        let string = jni::objects::JString::cast_local(env, object)?;
+        Ok(Some(string.try_to_string(env)?))
+    })
+    .ok()
+    .flatten()
+}
+
+fn diagnostics_text(
+    platform: &str,
+    adapter: Option<&GraphicsAdapterDiagnostics>,
+) -> String {
 
     let Some(adapter) = adapter else {
         return format!("DEVICE  {platform}\nGRAPHICS  Initializing renderer…");
@@ -130,9 +181,9 @@ mod tests {
             device: 0x5678,
         };
 
-        let text = diagnostics_text(Some(&adapter));
+        let text = diagnostics_text("Test handset (test-arch)", Some(&adapter));
 
-        assert!(text.contains(std::env::consts::OS));
+        assert!(text.contains("Test handset (test-arch)"));
         assert!(text.contains("PowerVR Rogue GE8320"));
         assert!(text.contains("Vulkan"));
         assert!(text.contains("IntegratedGpu"));
@@ -142,9 +193,9 @@ mod tests {
 
     #[test]
     fn diagnostics_show_initializing_state_before_adapter_is_available() {
-        let text = diagnostics_text(None);
+        let text = diagnostics_text("Test platform (test-arch)", None);
 
         assert!(text.contains("Initializing renderer"));
-        assert!(text.contains(std::env::consts::ARCH));
+        assert!(text.contains("Test platform (test-arch)"));
     }
 }
