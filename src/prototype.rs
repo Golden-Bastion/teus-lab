@@ -56,6 +56,58 @@ impl Plugin for SpatialRendererPlugin {
     }
 }
 
+pub(crate) fn config_directory() -> PathBuf {
+    #[cfg(not(target_os = "android"))]
+    {
+        return std::env::var_os("TEUS_LAB_CONFIG_DIR")
+            .map(PathBuf::from)
+            .or_else(|| std::env::var_os("HOME").map(PathBuf::from))
+            .unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")));
+    }
+
+    #[cfg(target_os = "android")]
+    {
+        android_game_root().unwrap_or_else(|error| {
+            warn!("Could not resolve Android app storage for lab preferences: {error}");
+            std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."))
+        })
+    }
+}
+
+#[cfg(target_os = "android")]
+fn android_game_root() -> Result<PathBuf, String> {
+    let app = bevy::android::ANDROID_APP
+        .get()
+        .ok_or_else(|| "Android Activity is unavailable".to_string())?;
+    let vm_ptr = app.vm_as_ptr().cast::<jni::sys::JavaVM>();
+    if vm_ptr.is_null() {
+        return Err("Android Activity did not provide a Java VM".to_string());
+    }
+    let vm = unsafe { jni::vm::JavaVM::from_raw(vm_ptr) };
+    let root = vm
+        .attach_current_thread(|env| -> jni::errors::Result<Option<String>> {
+            let raw_activity = app.activity_as_ptr() as jni::sys::jobject;
+            let activity = unsafe {
+                env.as_cast_raw::<jni::refs::Global<jni::objects::JObject>>(&raw_activity)?
+            };
+            let value = env.call_method(
+                activity.as_ref(),
+                jni::jni_str!("getNativeGameRootPath"),
+                jni::jni_sig!("()Ljava/lang/String;"),
+                &[],
+            )?;
+            let object = value.l()?;
+            if object.as_raw().is_null() {
+                return Ok(None);
+            }
+            let string = jni::objects::JString::cast_local(env, object)?;
+            Ok(Some(string.try_to_string(env)?))
+        })
+        .map_err(|error| format!("could not resolve Android private storage: {error}"))?
+        .ok_or_else(|| "Android Activity returned an empty storage path".to_string())?;
+    Ok(PathBuf::from(root))
+}
+
 fn shadow_cascade_config() -> CascadeShadowConfig {
     CascadeShadowConfigBuilder {
         num_cascades: SHADOW_CASCADE_COUNT,
