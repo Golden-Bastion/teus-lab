@@ -10,6 +10,7 @@ pub(crate) struct PhysicsExperimentPlugin;
 impl Plugin for PhysicsExperimentPlugin {
     fn build(&self, app: &mut App) {
         backend::install(app);
+        #[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
         app.add_systems(Startup, setup_course);
     }
 }
@@ -224,4 +225,13 @@ mod backend {
             Transform::from_xyz(3.0, 4.0, -1.5),
         ));
     }
+}
+
+#[cfg(not(any(feature = "physics-avian", feature = "physics-rapier")))]
+mod backend {
+    use bevy::prelude::App;
+
+    pub(super) fn install(_app: &mut App) {}
+
+    pub(super) fn spawn_colliders(_commands: &mut bevy::prelude::Commands) {}
 }
