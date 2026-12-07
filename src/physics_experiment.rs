@@ -226,6 +226,11 @@ struct SpawnedPhysicsObject;
 struct SpawnedObjectCountText;
 
 #[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+fn capsule_half_segment_length(segment_length: f32) -> f32 {
+    segment_length * 0.5
+}
+
+#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum SpawnedShape {
     Sphere { radius: f32 },
@@ -713,7 +718,10 @@ mod backend {
             SpawnedShape::Capsule {
                 radius,
                 segment_length,
-            } => Collider::capsule(radius, segment_length),
+            } => {
+                // Avian expects the full straight-segment length (excluding caps).
+                Collider::capsule(radius, segment_length)
+            }
         };
         commands.spawn((
             ExperimentEntity,
@@ -897,7 +905,10 @@ mod backend {
             SpawnedShape::Capsule {
                 radius,
                 segment_length,
-            } => Collider::capsule_y(segment_length * 0.5, radius),
+            } => {
+                // Rapier expects the half-height of the straight segment.
+                Collider::capsule_y(capsule_half_segment_length(segment_length), radius)
+            },
         };
         commands.spawn((
             ExperimentEntity,
@@ -916,6 +927,15 @@ mod backend {
 #[cfg(all(test, any(feature = "physics-avian", feature = "physics-rapier")))]
 mod tests {
     use super::*;
+
+    #[test]
+    fn capsule_segment_length_matches_mesh_and_backend_parameter_conventions() {
+        let segment_length = 0.8;
+        let mesh = Capsule3d::new(0.25, segment_length);
+
+        assert!((mesh.half_length - capsule_half_segment_length(segment_length)).abs() < 0.000_001);
+        assert!((2.0 * mesh.half_length - segment_length).abs() < 0.000_001);
+    }
 
     #[test]
     fn telemetry_reports_simulation_rate_and_average_step_cost() {
