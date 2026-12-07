@@ -98,7 +98,10 @@ pub(crate) fn spawn_panel(commands: &mut Commands) {
         ))
         .observe(
             |_: On<PointerDragStart>,
-             mut panel: Query<(&ComputedNode, &mut DiagnosticsScrollStart), With<DiagnosticsScrollPanel>>| {
+             mut panel: Query<
+                (&ComputedNode, &mut DiagnosticsScrollStart),
+                With<DiagnosticsScrollPanel>,
+            >| {
                 let Ok((computed, mut start)) = panel.single_mut() else {
                     return;
                 };
@@ -108,11 +111,10 @@ pub(crate) fn spawn_panel(commands: &mut Commands) {
         .observe(
             |drag: On<PointerDrag>,
              ui_scale: Res<UiScale>,
-             mut panel: Query<(
-                &mut ScrollPosition,
-                &DiagnosticsScrollStart,
-                &ComputedNode,
-            ), With<DiagnosticsScrollPanel>>| {
+             mut panel: Query<
+                (&mut ScrollPosition, &DiagnosticsScrollStart, &ComputedNode),
+                With<DiagnosticsScrollPanel>,
+            >| {
                 let Ok((mut position, start, computed)) = panel.single_mut() else {
                     return;
                 };
@@ -259,7 +261,12 @@ mod tests {
             Vec2::ZERO,
         );
         assert_eq!(
-            drag_scroll_position(Vec2::new(0.0, 100.0), Vec2::new(0.0, -50.0), 0.5, max_offset),
+            drag_scroll_position(
+                Vec2::new(0.0, 100.0),
+                Vec2::new(0.0, -50.0),
+                0.5,
+                max_offset
+            ),
             max_offset,
         );
     }
