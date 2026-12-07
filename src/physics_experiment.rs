@@ -231,7 +231,7 @@ struct SpawnedPhysicsObject;
 #[derive(Component)]
 struct SpawnedObjectCountText;
 
-#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+#[cfg(feature = "physics-rapier")]
 fn capsule_half_segment_length(segment_length: f32) -> f32 {
     segment_length * 0.5
 }
@@ -934,6 +934,7 @@ mod backend {
 mod tests {
     use super::*;
 
+    #[cfg(feature = "physics-rapier")]
     #[test]
     fn capsule_segment_length_matches_mesh_and_backend_parameter_conventions() {
         let segment_length = 0.8;
