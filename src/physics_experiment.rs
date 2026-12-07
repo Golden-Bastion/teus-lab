@@ -898,7 +898,6 @@ mod backend {
 mod tests {
     use super::*;
 
-
     #[test]
     fn telemetry_reports_simulation_rate_and_average_step_cost() {
         let mut metrics = PhysicsRuntimeMetrics {
