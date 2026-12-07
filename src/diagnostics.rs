@@ -1,7 +1,10 @@
 //! Shared device and graphics-adapter diagnostics for the lab shell.
 
 use bevy::{
-    input::mouse::{MouseScrollUnit, MouseWheel},
+    input::{
+        mouse::{MouseScrollUnit, MouseWheel},
+        touch::{TouchInput, TouchPhase},
+    },
     picking::hover::HoverMap,
     prelude::*,
     render::{renderer::RenderAdapterInfo, ExtractSchedule, MainWorld, RenderApp},
@@ -32,6 +35,12 @@ struct DiagnosticsScrollPanel;
 #[derive(Component, Default)]
 struct DiagnosticsScrollStart(Vec2);
 
+#[derive(Default)]
+struct DiagnosticsTouchDrag {
+    pointer_id: Option<u64>,
+    last_position: Vec2,
+}
+
 fn max_scroll_offset(node: &ComputedNode) -> Vec2 {
     ((node.content_size - node.size).max(Vec2::ZERO)) * node.inverse_scale_factor
 }
@@ -40,8 +49,22 @@ fn scroll_position_after_delta(current: Vec2, delta: Vec2, max_offset: Vec2) -> 
     (current - delta).clamp(Vec2::ZERO, max_offset.max(Vec2::ZERO))
 }
 
-fn drag_scroll_position(start: Vec2, distance: Vec2, ui_scale: f32, max_offset: Vec2) -> Vec2 {
-    scroll_position_after_delta(start, distance / ui_scale.max(f32::EPSILON), max_offset)
+fn drag_scroll_position(
+    start: Vec2,
+    distance: Vec2,
+    inverse_scale_factor: f32,
+    max_offset: Vec2,
+) -> Vec2 {
+    scroll_position_after_delta(start, distance * inverse_scale_factor, max_offset)
+}
+
+fn touch_scroll_position(
+    current: Vec2,
+    distance: Vec2,
+    inverse_scale_factor: f32,
+    max_offset: Vec2,
+) -> Vec2 {
+    scroll_position_after_delta(current, distance * inverse_scale_factor, max_offset)
 }
 
 pub(crate) struct LabDiagnosticsPlugin;
@@ -97,11 +120,14 @@ pub(crate) fn spawn_panel(commands: &mut Commands) {
             LabUiEntity,
         ))
         .observe(
-            |_: On<PointerDragStart>,
+            |drag_start: On<PointerDragStart>,
              mut panel: Query<
                 (&ComputedNode, &mut DiagnosticsScrollStart),
                 With<DiagnosticsScrollPanel>,
             >| {
+                if drag_start.pointer.id.is_touch() {
+                    return;
+                }
                 let Ok((computed, mut start)) = panel.single_mut() else {
                     return;
                 };
@@ -110,18 +136,20 @@ pub(crate) fn spawn_panel(commands: &mut Commands) {
         )
         .observe(
             |drag: On<PointerDrag>,
-             ui_scale: Res<UiScale>,
              mut panel: Query<
                 (&mut ScrollPosition, &DiagnosticsScrollStart, &ComputedNode),
                 With<DiagnosticsScrollPanel>,
             >| {
+                if drag.pointer.id.is_touch() {
+                    return;
+                }
                 let Ok((mut position, start, computed)) = panel.single_mut() else {
                     return;
                 };
                 position.0 = drag_scroll_position(
                     start.0,
                     drag.distance,
-                    ui_scale.0,
+                    computed.inverse_scale_factor,
                     max_scroll_offset(computed),
                 );
             },
@@ -142,9 +170,50 @@ pub(crate) fn spawn_panel(commands: &mut Commands) {
 
 fn update_diagnostics_scroll(
     mut mouse_wheel: MessageReader<MouseWheel>,
+    mut touch_inputs: MessageReader<TouchInput>,
     hover_map: Res<HoverMap>,
-    mut panels: Query<(&mut ScrollPosition, &ComputedNode), With<DiagnosticsScrollPanel>>,
+    mut touch_drag: Local<DiagnosticsTouchDrag>,
+    mut panels: Query<
+        (&mut ScrollPosition, &ComputedNode, &UiGlobalTransform),
+        With<DiagnosticsScrollPanel>,
+    >,
 ) {
+    for touch in touch_inputs.read() {
+        match touch.phase {
+            TouchPhase::Started if touch_drag.pointer_id.is_none() => {
+                let Ok((_, computed, transform)) = panels.single() else {
+                    continue;
+                };
+
+                if computed.contains_point(*transform, touch.position) {
+                    touch_drag.pointer_id = Some(touch.id);
+                    touch_drag.last_position = touch.position;
+                }
+            }
+            TouchPhase::Moved if touch_drag.pointer_id == Some(touch.id) => {
+                let distance = touch.position - touch_drag.last_position;
+                let Ok((mut position, computed, _)) = panels.single_mut() else {
+                    touch_drag.pointer_id = None;
+                    continue;
+                };
+
+                position.0 = touch_scroll_position(
+                    position.0,
+                    distance,
+                    computed.inverse_scale_factor,
+                    max_scroll_offset(computed),
+                );
+                touch_drag.last_position = touch.position;
+            }
+            TouchPhase::Ended | TouchPhase::Canceled
+                if touch_drag.pointer_id == Some(touch.id) =>
+            {
+                touch_drag.pointer_id = None;
+            }
+            _ => {}
+        }
+    }
+
     for wheel in mouse_wheel.read() {
         let delta = match wheel.unit {
             MouseScrollUnit::Line => wheel.y * 20.0,
@@ -153,7 +222,7 @@ fn update_diagnostics_scroll(
 
         for pointer_map in hover_map.values() {
             for entity in pointer_map.keys() {
-                if let Ok((mut position, computed)) = panels.get_mut(*entity) {
+                if let Ok((mut position, computed, _)) = panels.get_mut(*entity) {
                     position.0 = scroll_position_after_delta(
                         position.0,
                         Vec2::new(0.0, delta),
@@ -266,6 +335,39 @@ mod tests {
                 Vec2::new(0.0, -50.0),
                 0.5,
                 max_offset
+            ),
+            max_offset,
+        );
+    }
+
+    #[test]
+    fn touch_drag_scrolls_with_the_finger_and_respects_ui_scale() {
+        let max_offset = Vec2::new(0.0, 120.0);
+
+        assert_eq!(
+            touch_scroll_position(
+                Vec2::new(0.0, 40.0),
+                Vec2::new(0.0, -30.0),
+                1.0,
+                max_offset,
+            ),
+            Vec2::new(0.0, 70.0),
+        );
+        assert_eq!(
+            touch_scroll_position(
+                Vec2::new(0.0, 40.0),
+                Vec2::new(0.0, 50.0),
+                0.5,
+                max_offset,
+            ),
+            Vec2::new(0.0, 15.0),
+        );
+        assert_eq!(
+            touch_scroll_position(
+                Vec2::new(0.0, 110.0),
+                Vec2::new(0.0, -50.0),
+                1.0,
+                max_offset,
             ),
             max_offset,
         );
