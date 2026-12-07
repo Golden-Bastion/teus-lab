@@ -27,7 +27,28 @@ The backend-specific collider dimensions are translated to the same world-space 
 
 The physics screen provides **Add random body** and **Remove random body** controls. Added bodies are randomly selected spheres, cuboids, or capsules with varied dimensions, positions, colours, and restitution. The fixed-seed generator produces the same sequence in both backend builds, making repeated comparisons more controlled. Removal selects only a body added by these controls; the original course bodies are preserved. The number of generated bodies is displayed, and spawning is capped at 128 bodies.
 
-For a side-by-side load check, start each backend from a fresh experiment, add the same number of bodies, and compare after the same settling period. Use the on-screen count to keep loads matched. Until frame-time instrumentation is available, perceived smoothness is only a subjective observation and must not be reported as a measured speed advantage.
+For a side-by-side load check, start each backend from a fresh experiment, add the same number of bodies, and compare after the same settling period. Use the on-screen count to keep loads matched.
+
+## Runtime telemetry and timestep behaviour
+
+The physics panel reports:
+
+- Rolling average FPS and frame time (last 60 rendered frames).
+- Physics updates per real-time second.
+- Simulation rate: physics time advanced divided by real wall-clock time. A value below 1.0x means the physics simulation is advancing more slowly than wall time.
+- Average measured wall-clock cost of a physics step.
+- A separate, non-interpolated sphere probe's height and observed vertical speed, plus elapsed real time at first floor contact.
+
+The step-cost measurement brackets Avian's internal PhysicsSchedule and Rapier's PhysicsSet::StepSimulation. These are the respective core simulation phases; surrounding backend synchronization/writeback overhead is not included identically, so interpret this value as an indicative engine-step cost, not a perfect full-plugin benchmark. The probe's speed is estimated from rendered-frame transform samples over a short rolling window, and contact time is therefore approximate to one frame.
+
+The default timestep policies differ:
+
+- Avian runs its physics on a fixed timestep. It may execute no physics step on a rendered frame or multiple steps to catch up.
+- Rapier 0.37 defaults to variable stepping with a 1/60-second maximum, time scale 1, and one substep. The applied simulation delta is capped at 1/60 second per Bevy update. When the application frame interval is longer than 1/60 second, the simulation can advance less time than has elapsed in the real world.
+
+This difference is a plausible explanation for slower-looking Rapier motion on a device that does not sustain 60 FPS. The telemetry is intended to confirm or reject that explanation before either backend's timestep policy is changed. Both engines support optional per-body transform interpolation; the timing probe is deliberately left without an interpolation component so its displayed trajectory measures physics writeback rather than an interpolated visual position.
+
+For a useful comparison, first observe the probe with no additional bodies. Then add an equal number of randomized bodies to each backend and compare FPS, step cost, simulation rate, and probe motion after the same settling period. Do not infer a backend performance advantage from FPS alone or from a subjective impression.
 
 ## Build variants
 
