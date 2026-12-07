@@ -8,7 +8,7 @@
 - [x] Register the spatial renderer and physics course as separate experiments.
 - [x] Keep the renderer-only baseline and optional Avian/Rapier feature selection.
 - [x] Show shared platform and graphics-adapter diagnostics on the home screen and in experiments.
-- [x] Constrain the shared diagnostics overlay to a compact viewport area and implement touch-drag and mouse-wheel scrolling.
+- [x] Constrain the shared diagnostics overlay and implement direct touch-input dragging, mouse dragging, and desktop mouse-wheel scrolling.
 - [ ] Verify diagnostics scrolling on Android touch input and desktop mouse-wheel input.
 - [x] Route experiment navigation and diagnostics through the active 3D scene camera.
 - [x] Use LUT-independent linear tonemapping for both 3D experiments.
