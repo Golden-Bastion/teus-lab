@@ -230,7 +230,7 @@ struct SpawnedObjectCountText;
 enum SpawnedShape {
     Sphere { radius: f32 },
     Cuboid { half_extents: Vec3 },
-    Capsule { radius: f32, half_length: f32 },
+    Capsule { radius: f32, segment_length: f32 },
 }
 
 #[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
@@ -245,8 +245,8 @@ impl SpawnedShape {
             )),
             Self::Capsule {
                 radius,
-                half_length,
-            } => meshes.add(Capsule3d::new(radius, half_length)),
+                segment_length,
+            } => meshes.add(Capsule3d::new(radius, segment_length)),
         }
     }
 }
@@ -311,7 +311,7 @@ impl PhysicsSpawnRandom {
             },
             _ => SpawnedShape::Capsule {
                 radius: self.range_f32(0.18, 0.3),
-                half_length: self.range_f32(0.2, 0.45),
+                segment_length: self.range_f32(0.2, 0.45),
             },
         };
 
@@ -712,8 +712,8 @@ mod backend {
             ),
             SpawnedShape::Capsule {
                 radius,
-                half_length,
-            } => Collider::capsule(radius, half_length * 2.0),
+                segment_length,
+            } => Collider::capsule(radius, segment_length),
         };
         commands.spawn((
             ExperimentEntity,
@@ -896,8 +896,8 @@ mod backend {
             }
             SpawnedShape::Capsule {
                 radius,
-                half_length,
-            } => Collider::capsule_y(half_length, radius),
+                segment_length,
+            } => Collider::capsule_y(segment_length * 0.5, radius),
         };
         commands.spawn((
             ExperimentEntity,
