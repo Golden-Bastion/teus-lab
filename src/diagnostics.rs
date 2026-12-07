@@ -1,6 +1,7 @@
 //! Shared device and graphics-adapter diagnostics for the lab shell.
 
 use bevy::{
+    input::mouse::MouseScrollUnit,
     prelude::*,
     render::{renderer::RenderAdapterInfo, ExtractSchedule, MainWorld, RenderApp},
 };
@@ -23,6 +24,21 @@ struct DevicePlatform(String);
 
 #[derive(Component)]
 struct DiagnosticsText;
+
+#[derive(Component, Default)]
+struct DiagnosticsScrollStart(Vec2);
+
+fn max_scroll_offset(node: &ComputedNode) -> Vec2 {
+    ((node.content_size - node.size).max(Vec2::ZERO)) * node.inverse_scale_factor
+}
+
+fn scroll_position_after_delta(current: Vec2, delta: Vec2, max_offset: Vec2) -> Vec2 {
+    (current - delta).clamp(Vec2::ZERO, max_offset.max(Vec2::ZERO))
+}
+
+fn drag_scroll_position(start: Vec2, distance: Vec2, ui_scale: f32, max_offset: Vec2) -> Vec2 {
+    scroll_position_after_delta(start, distance / ui_scale.max(f32::EPSILON), max_offset)
+}
 
 pub(crate) struct LabDiagnosticsPlugin;
 
@@ -61,12 +77,62 @@ pub(crate) fn spawn_panel(commands: &mut Commands) {
                 right: Val::Px(12.0),
                 bottom: Val::Px(12.0),
                 width: Val::Px(340.0),
+                max_height: Val::Percent(45.0),
+                overflow: Overflow::scroll_y(),
                 padding: UiRect::all(Val::Px(10.0)),
                 ..default()
             },
+            ScrollPosition::default(),
+            DiagnosticsScrollStart::default(),
             BackgroundColor(Color::srgba(0.025, 0.03, 0.04, 0.88)),
             LabUiEntity,
         ))
+        .observe(
+            |_: On<PointerDragStart>,
+             mut panel: Query<(&ScrollPosition, &mut DiagnosticsScrollStart)>| {
+                let Ok((position, mut start)) = panel.single_mut() else {
+                    return;
+                };
+                start.0 = position.0;
+            },
+        )
+        .observe(
+            |drag: On<PointerDrag>,
+             ui_scale: Res<UiScale>,
+             mut panel: Query<(
+                &mut ScrollPosition,
+                &DiagnosticsScrollStart,
+                &ComputedNode,
+            )>| {
+                let Ok((mut position, start, computed)) = panel.single_mut() else {
+                    return;
+                };
+                position.0 = drag_scroll_position(
+                    start.0,
+                    drag.distance,
+                    ui_scale.0,
+                    max_scroll_offset(computed),
+                );
+            },
+        )
+        .observe(
+            |mut scroll: On<PointerScroll>,
+             mut panel: Query<(&mut ScrollPosition, &ComputedNode)>| {
+                let Ok((mut position, computed)) = panel.single_mut() else {
+                    return;
+                };
+                let delta = match scroll.unit {
+                    MouseScrollUnit::Line => scroll.y * 20.0,
+                    MouseScrollUnit::Pixel => scroll.y,
+                };
+                position.0 = scroll_position_after_delta(
+                    position.0,
+                    Vec2::new(0.0, delta),
+                    max_scroll_offset(computed),
+                );
+                scroll.propagate(false);
+            },
+        )
         .with_children(|panel| {
             panel.spawn((
                 Text::new("DEVICE  Detecting device…\nGRAPHICS  Initializing renderer…"),
@@ -191,5 +257,37 @@ mod tests {
 
         assert!(text.contains("Initializing renderer"));
         assert!(text.contains("Test platform (test-arch)"));
+    }
+
+    #[test]
+    fn drag_scrolling_follows_the_pointer_and_stays_within_bounds() {
+        let max_offset = Vec2::new(0.0, 100.0);
+
+        assert_eq!(
+            drag_scroll_position(Vec2::new(0.0, 40.0), Vec2::new(0.0, -30.0), 1.0, max_offset,),
+            Vec2::new(0.0, 70.0),
+        );
+        assert_eq!(
+            drag_scroll_position(Vec2::new(0.0, 40.0), Vec2::new(0.0, 80.0), 1.0, max_offset,),
+            Vec2::ZERO,
+        );
+        assert_eq!(
+            drag_scroll_position(Vec2::new(0.0, 90.0), Vec2::new(0.0, -30.0), 1.0, max_offset,),
+            max_offset,
+        );
+    }
+
+    #[test]
+    fn wheel_scrolling_moves_content_and_clamps_to_the_available_range() {
+        let max_offset = Vec2::new(0.0, 100.0);
+
+        assert_eq!(
+            scroll_position_after_delta(Vec2::new(0.0, 40.0), Vec2::new(0.0, -20.0), max_offset,),
+            Vec2::new(0.0, 60.0),
+        );
+        assert_eq!(
+            scroll_position_after_delta(Vec2::new(0.0, 95.0), Vec2::new(0.0, -20.0), max_offset,),
+            max_offset,
+        );
     }
 }

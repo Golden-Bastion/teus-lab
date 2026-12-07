@@ -8,6 +8,7 @@
 - [x] Register the spatial renderer and physics course as separate experiments.
 - [x] Keep the renderer-only baseline and optional Avian/Rapier feature selection.
 - [x] Show shared platform and graphics-adapter diagnostics on the home screen and in experiments.
+- [x] Keep the shared diagnostics overlay readable on compact displays with touch and pointer scrolling.
 - [x] Route experiment navigation and diagnostics through the active 3D scene camera.
 - [x] Use LUT-independent linear tonemapping for both 3D experiments.
 - [x] Add fixed-seed, capped random-body spawn/removal controls to the physics experiment.
