@@ -3,13 +3,15 @@
 //! Build with exactly one of `physics-avian` or `physics-rapier`. The
 //! visible course and body placements are shared; only collider APIs differ.
 
+use bevy::prelude::*;
+
+#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
 use bevy::{
     input::{
         mouse::{MouseScrollUnit, MouseWheel},
         touch::{TouchInput, TouchPhase},
     },
     picking::hover::HoverMap,
-    prelude::*,
     ui::UiGlobalTransform,
 };
 
