@@ -3,7 +3,15 @@
 //! Build with exactly one of `physics-avian` or `physics-rapier`. The
 //! visible course and body placements are shared; only collider APIs differ.
 
-use bevy::prelude::*;
+use bevy::{
+    input::{
+        mouse::{MouseScrollUnit, MouseWheel},
+        touch::{TouchInput, TouchPhase},
+    },
+    picking::hover::HoverMap,
+    prelude::*,
+    ui::UiGlobalTransform,
+};
 
 #[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
 use bevy::{
@@ -40,9 +48,48 @@ impl Plugin for PhysicsExperimentPlugin {
             )
             .add_systems(
                 Update,
-                update_spawned_object_count.run_if(in_state(LabScreen::Physics)),
+                (
+                    update_spawned_object_count,
+                    update_physics_controls_scroll,
+                )
+                    .run_if(in_state(LabScreen::Physics)),
             );
     }
+}
+
+#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+#[derive(Component)]
+struct PhysicsControlsPanel;
+
+#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+#[derive(Component, Default)]
+struct PhysicsScrollStart(Vec2);
+
+#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+#[derive(Default)]
+struct PhysicsTouchDrag {
+    pointer_id: Option<u64>,
+    last_position: Vec2,
+}
+
+#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+fn physics_max_scroll_offset(node: &ComputedNode) -> Vec2 {
+    ((node.content_size - node.size).max(Vec2::ZERO)) * node.inverse_scale_factor
+}
+
+#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+fn physics_scroll_after_delta(current: Vec2, delta: Vec2, max_offset: Vec2) -> Vec2 {
+    (current - delta).clamp(Vec2::ZERO, max_offset.max(Vec2::ZERO))
+}
+
+#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+fn physics_touch_scroll_position(
+    current: Vec2,
+    distance: Vec2,
+    inverse_scale_factor: f32,
+    max_offset: Vec2,
+) -> Vec2 {
+    physics_scroll_after_delta(current, distance * inverse_scale_factor, max_offset)
 }
 
 #[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
@@ -448,14 +495,54 @@ fn setup_physics_controls(mut commands: Commands) {
                 left: Val::Px(16.0),
                 top: Val::Px(132.0),
                 width: Val::Px(248.0),
+                height: Val::Percent(50.0),
+                max_height: Val::Percent(50.0),
                 flex_direction: FlexDirection::Column,
                 row_gap: Val::Px(8.0),
                 padding: UiRect::all(Val::Px(10.0)),
+                overflow: Overflow::scroll_y(),
                 ..default()
             },
+            ScrollPosition::default(),
+            PhysicsControlsPanel,
+            PhysicsScrollStart::default(),
             BackgroundColor(Color::srgba(0.025, 0.03, 0.04, 0.9)),
             LabUiEntity,
         ))
+        .observe(
+            |drag_start: On<PointerDragStart>,
+             mut panel: Query<
+                (&ComputedNode, &mut PhysicsScrollStart),
+                With<PhysicsControlsPanel>,
+            >| {
+                if drag_start.pointer.id.is_touch() {
+                    return;
+                }
+                let Ok((computed, mut start)) = panel.single_mut() else {
+                    return;
+                };
+                start.0 = computed.scroll_position * computed.inverse_scale_factor;
+            },
+        )
+        .observe(
+            |drag: On<PointerDrag>,
+             mut panel: Query<
+                (&mut ScrollPosition, &PhysicsScrollStart, &ComputedNode),
+                With<PhysicsControlsPanel>,
+            >| {
+                if drag.pointer.id.is_touch() {
+                    return;
+                }
+                let Ok((mut position, start, computed)) = panel.single_mut() else {
+                    return;
+                };
+                position.0 = physics_scroll_after_delta(
+                    start.0,
+                    drag.distance * computed.inverse_scale_factor,
+                    physics_max_scroll_offset(computed),
+                );
+            },
+        )
         .with_children(|panel| {
             panel.spawn((
                 Text::new("RANDOM TEST BODIES"),
@@ -567,6 +654,72 @@ fn setup_physics_controls(mut commands: Commands) {
 }
 
 #[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+fn update_physics_controls_scroll(
+    mut mouse_wheel: MessageReader<MouseWheel>,
+    mut touch_inputs: MessageReader<TouchInput>,
+    hover_map: Res<HoverMap>,
+    mut touch_drag: Local<PhysicsTouchDrag>,
+    mut panels: Query<
+        (&mut ScrollPosition, &ComputedNode, &UiGlobalTransform),
+        With<PhysicsControlsPanel>,
+    >,
+) {
+    for touch in touch_inputs.read() {
+        match touch.phase {
+            TouchPhase::Started if touch_drag.pointer_id.is_none() => {
+                let Ok((_, computed, transform)) = panels.single() else {
+                    continue;
+                };
+
+                if computed.contains_point(*transform, touch.position) {
+                    touch_drag.pointer_id = Some(touch.id);
+                    touch_drag.last_position = touch.position;
+                }
+            }
+            TouchPhase::Moved if touch_drag.pointer_id == Some(touch.id) => {
+                let distance = touch.position - touch_drag.last_position;
+                let Ok((mut position, computed, _)) = panels.single_mut() else {
+                    touch_drag.pointer_id = None;
+                    continue;
+                };
+
+                position.0 = physics_touch_scroll_position(
+                    position.0,
+                    distance,
+                    computed.inverse_scale_factor,
+                    physics_max_scroll_offset(computed),
+                );
+                touch_drag.last_position = touch.position;
+            }
+            TouchPhase::Ended | TouchPhase::Canceled
+                if touch_drag.pointer_id == Some(touch.id) =>
+            {
+                touch_drag.pointer_id = None;
+            }
+            _ => {}
+        }
+    }
+
+    for wheel in mouse_wheel.read() {
+        let delta = match wheel.unit {
+            MouseScrollUnit::Line => wheel.y * 20.0,
+            MouseScrollUnit::Pixel => wheel.y,
+        };
+
+        for pointer_map in hover_map.values() {
+            for entity in pointer_map.keys() {
+                if let Ok((mut position, computed, _)) = panels.get_mut(*entity) {
+                    position.0 = physics_scroll_after_delta(
+                        position.0,
+                        Vec2::new(0.0, delta),
+                        physics_max_scroll_offset(computed),
+                    );
+                }
+            }
+        }
+    }
+}
+
 fn update_spawned_object_count(
     objects: Query<(), With<SpawnedPhysicsObject>>,
     mut labels: Query<&mut Text, With<SpawnedObjectCountText>>,
@@ -942,6 +1095,39 @@ mod tests {
 
         assert!((mesh.half_length - capsule_half_segment_length(segment_length)).abs() < 0.000_001);
         assert!((2.0 * mesh.half_length - segment_length).abs() < 0.000_001);
+    }
+
+    #[test]
+    fn physics_panel_touch_drag_scrolls_and_clamps_to_content() {
+        let max_offset = Vec2::new(0.0, 160.0);
+
+        assert_eq!(
+            physics_touch_scroll_position(
+                Vec2::new(0.0, 40.0),
+                Vec2::new(0.0, -30.0),
+                1.0,
+                max_offset,
+            ),
+            Vec2::new(0.0, 70.0),
+        );
+        assert_eq!(
+            physics_touch_scroll_position(
+                Vec2::new(0.0, 40.0),
+                Vec2::new(0.0, 50.0),
+                0.5,
+                max_offset,
+            ),
+            Vec2::new(0.0, 15.0),
+        );
+        assert_eq!(
+            physics_touch_scroll_position(
+                Vec2::new(0.0, 150.0),
+                Vec2::new(0.0, -50.0),
+                1.0,
+                max_offset,
+            ),
+            max_offset,
+        );
     }
 
     #[test]
