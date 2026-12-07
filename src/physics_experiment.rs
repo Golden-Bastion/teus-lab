@@ -6,6 +6,9 @@
 use bevy::prelude::*;
 
 #[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+use bevy::core_pipeline::tonemapping::Tonemapping;
+
+#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
 use crate::lab::{ExperimentEntity, LabScreen};
 
 pub(crate) struct PhysicsExperimentPlugin;
