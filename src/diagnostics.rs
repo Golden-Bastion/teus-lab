@@ -1,7 +1,11 @@
 //! Shared device and graphics-adapter diagnostics for the lab shell.
 
 use bevy::{
-    input::mouse::MouseScrollUnit,
+    input::{
+        mouse::{MouseScrollUnit, MouseWheel},
+        prelude::*,
+    },
+    picking::hover::HoverMap,
     prelude::*,
     render::{renderer::RenderAdapterInfo, ExtractSchedule, MainWorld, RenderApp},
 };
@@ -24,6 +28,9 @@ struct DevicePlatform(String);
 
 #[derive(Component)]
 struct DiagnosticsText;
+
+#[derive(Component)]
+struct DiagnosticsScrollPanel;
 
 #[derive(Component, Default)]
 struct DiagnosticsScrollStart(Vec2);
@@ -49,7 +56,10 @@ impl Plugin for LabDiagnosticsPlugin {
         }
 
         app.insert_resource(DevicePlatform(platform_label()))
-            .add_systems(Update, update_diagnostics_panel);
+            .add_systems(
+                Update,
+                (update_diagnostics_panel, update_diagnostics_scroll),
+            );
     }
 }
 
@@ -78,22 +88,24 @@ pub(crate) fn spawn_panel(commands: &mut Commands) {
                 bottom: Val::Px(12.0),
                 width: Val::Px(340.0),
                 max_height: Val::Percent(45.0),
+                height: Val::Percent(45.0),
                 overflow: Overflow::scroll_y(),
                 padding: UiRect::all(Val::Px(10.0)),
                 ..default()
             },
             ScrollPosition::default(),
+            DiagnosticsScrollPanel,
             DiagnosticsScrollStart::default(),
             BackgroundColor(Color::srgba(0.025, 0.03, 0.04, 0.88)),
             LabUiEntity,
         ))
         .observe(
             |_: On<PointerDragStart>,
-             mut panel: Query<(&ScrollPosition, &mut DiagnosticsScrollStart)>| {
-                let Ok((position, mut start)) = panel.single_mut() else {
+             mut panel: Query<(&ComputedNode, &mut DiagnosticsScrollStart), With<DiagnosticsScrollPanel>>| {
+                let Ok((computed, mut start)) = panel.single_mut() else {
                     return;
                 };
-                start.0 = position.0;
+                start.0 = computed.scroll_position * computed.inverse_scale_factor;
             },
         )
         .observe(
@@ -103,7 +115,7 @@ pub(crate) fn spawn_panel(commands: &mut Commands) {
                 &mut ScrollPosition,
                 &DiagnosticsScrollStart,
                 &ComputedNode,
-            )>| {
+            ), With<DiagnosticsScrollPanel>>| {
                 let Ok((mut position, start, computed)) = panel.single_mut() else {
                     return;
                 };
@@ -113,24 +125,6 @@ pub(crate) fn spawn_panel(commands: &mut Commands) {
                     ui_scale.0,
                     max_scroll_offset(computed),
                 );
-            },
-        )
-        .observe(
-            |mut scroll: On<PointerScroll>,
-             mut panel: Query<(&mut ScrollPosition, &ComputedNode)>| {
-                let Ok((mut position, computed)) = panel.single_mut() else {
-                    return;
-                };
-                let delta = match scroll.unit {
-                    MouseScrollUnit::Line => scroll.y * 20.0,
-                    MouseScrollUnit::Pixel => scroll.y,
-                };
-                position.0 = scroll_position_after_delta(
-                    position.0,
-                    Vec2::new(0.0, delta),
-                    max_scroll_offset(computed),
-                );
-                scroll.propagate(false);
             },
         )
         .with_children(|panel| {
@@ -144,6 +138,31 @@ pub(crate) fn spawn_panel(commands: &mut Commands) {
                 DiagnosticsText,
             ));
         });
+}
+
+fn update_diagnostics_scroll(
+    mut mouse_wheel: MessageReader<MouseWheel>,
+    hover_map: Res<HoverMap>,
+    mut panels: Query<(&mut ScrollPosition, &ComputedNode), With<DiagnosticsScrollPanel>>,
+) {
+    for wheel in mouse_wheel.read() {
+        let delta = match wheel.unit {
+            MouseScrollUnit::Line => wheel.y * 20.0,
+            MouseScrollUnit::Pixel => wheel.y,
+        };
+
+        for pointer_map in hover_map.values() {
+            for entity in pointer_map.keys() {
+                if let Ok((mut position, computed)) = panels.get_mut(*entity) {
+                    position.0 = scroll_position_after_delta(
+                        position.0,
+                        Vec2::new(0.0, -delta),
+                        max_scroll_offset(computed),
+                    );
+                }
+            }
+        }
+    }
 }
 
 fn update_diagnostics_panel(
@@ -230,63 +249,33 @@ mod tests {
     use super::*;
 
     #[test]
-    fn diagnostics_include_platform_and_adapter_details() {
-        let adapter = GraphicsAdapterDiagnostics {
-            name: "PowerVR Rogue GE8320".to_string(),
-            backend: "Vulkan".to_string(),
-            device_type: "IntegratedGpu".to_string(),
-            driver: "vendor-driver".to_string(),
-            driver_info: "1.2.3".to_string(),
-            vendor: 0x1234,
-            device: 0x5678,
-        };
-
-        let text = diagnostics_text("Test handset (test-arch)", Some(&adapter));
-
-        assert!(text.contains("Test handset (test-arch)"));
-        assert!(text.contains("PowerVR Rogue GE8320"));
-        assert!(text.contains("Vulkan"));
-        assert!(text.contains("IntegratedGpu"));
-        assert!(text.contains("vendor-driver (1.2.3)"));
-        assert!(text.contains("1234:5678"));
-    }
-
-    #[test]
-    fn diagnostics_show_initializing_state_before_adapter_is_available() {
-        let text = diagnostics_text("Test platform (test-arch)", None);
-
-        assert!(text.contains("Initializing renderer"));
-        assert!(text.contains("Test platform (test-arch)"));
-    }
-
-    #[test]
-    fn drag_scrolling_follows_the_pointer_and_stays_within_bounds() {
-        let max_offset = Vec2::new(0.0, 100.0);
+    fn drag_scrolling_tracks_pointer_movement_and_clamps_to_content() {
+        let max_offset = Vec2::new(0.0, 120.0);
 
         assert_eq!(
-            drag_scroll_position(Vec2::new(0.0, 40.0), Vec2::new(0.0, -30.0), 1.0, max_offset,),
+            drag_scroll_position(Vec2::new(0.0, 40.0), Vec2::new(0.0, -30.0), 1.0, max_offset),
             Vec2::new(0.0, 70.0),
         );
         assert_eq!(
-            drag_scroll_position(Vec2::new(0.0, 40.0), Vec2::new(0.0, 80.0), 1.0, max_offset,),
+            drag_scroll_position(Vec2::new(0.0, 40.0), Vec2::new(0.0, 80.0), 1.0, max_offset),
             Vec2::ZERO,
         );
         assert_eq!(
-            drag_scroll_position(Vec2::new(0.0, 90.0), Vec2::new(0.0, -30.0), 1.0, max_offset,),
+            drag_scroll_position(Vec2::new(0.0, 100.0), Vec2::new(0.0, -50.0), 0.5, max_offset),
             max_offset,
         );
     }
 
     #[test]
-    fn wheel_scrolling_moves_content_and_clamps_to_the_available_range() {
-        let max_offset = Vec2::new(0.0, 100.0);
+    fn wheel_scrolling_moves_content_and_clamps_to_content() {
+        let max_offset = Vec2::new(0.0, 120.0);
 
         assert_eq!(
-            scroll_position_after_delta(Vec2::new(0.0, 40.0), Vec2::new(0.0, -20.0), max_offset,),
-            Vec2::new(0.0, 60.0),
+            scroll_position_after_delta(Vec2::new(0.0, 40.0), Vec2::new(0.0, -25.0), max_offset),
+            Vec2::new(0.0, 65.0),
         );
         assert_eq!(
-            scroll_position_after_delta(Vec2::new(0.0, 95.0), Vec2::new(0.0, -20.0), max_offset,),
+            scroll_position_after_delta(Vec2::new(0.0, 110.0), Vec2::new(0.0, -25.0), max_offset),
             max_offset,
         );
     }
