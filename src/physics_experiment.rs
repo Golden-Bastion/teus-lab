@@ -6,6 +6,12 @@
 use bevy::prelude::*;
 
 #[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+use bevy::time::Real;
+
+#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+use std::{collections::VecDeque, time::Instant};
+
+#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
 use bevy::core_pipeline::tonemapping::Tonemapping;
 
 #[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
@@ -17,7 +23,12 @@ impl Plugin for PhysicsExperimentPlugin {
     fn build(&self, app: &mut App) {
         backend::install(app);
         #[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
-        app.add_systems(
+        app.init_resource::<PhysicsRuntimeMetrics>()
+            .add_systems(
+                Last,
+                update_physics_telemetry.run_if(in_state(LabScreen::Physics)),
+            )
+            .add_systems(
             OnEnter(LabScreen::Physics),
             (setup_course, setup_physics_controls),
         )
@@ -25,6 +36,182 @@ impl Plugin for PhysicsExperimentPlugin {
             Update,
             update_spawned_object_count.run_if(in_state(LabScreen::Physics)),
         );
+    }
+}
+
+
+#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+const MOTION_PROBE_RADIUS: f32 = 0.35;
+
+#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+#[derive(Component)]
+struct PhysicsMotionProbe;
+
+#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+#[derive(Component)]
+struct PhysicsTelemetryText;
+
+#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+#[derive(Resource, Default)]
+struct PhysicsRuntimeMetrics {
+    step_started: Option<Instant>,
+    frame_deltas: VecDeque<f64>,
+    window_elapsed: f64,
+    window_step_count: u64,
+    window_simulated_seconds: f64,
+    window_step_wall_seconds: f64,
+    window_simulation_time_unknown: bool,
+    physics_steps_per_second: f64,
+    simulated_time_ratio: Option<f64>,
+    average_step_ms: f64,
+}
+
+#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+impl PhysicsRuntimeMetrics {
+    fn begin_step(&mut self) {
+        self.step_started = Some(Instant::now());
+    }
+
+    fn finish_step(&mut self, simulated_delta: Option<f64>) {
+        let Some(started) = self.step_started.take() else {
+            return;
+        };
+
+        let wall_seconds = started.elapsed().as_secs_f64();
+        if simulated_delta == Some(0.0) {
+            return;
+        }
+
+        self.window_step_count += 1;
+        self.window_step_wall_seconds += wall_seconds;
+        if let Some(delta) = simulated_delta {
+            self.window_simulated_seconds += delta;
+        } else {
+            self.window_simulation_time_unknown = true;
+        }
+    }
+
+    fn update_window(&mut self, real_delta: f64) {
+        self.window_elapsed += real_delta;
+        if self.window_elapsed < 1.0 {
+            return;
+        }
+
+        let elapsed = self.window_elapsed;
+        self.physics_steps_per_second = self.window_step_count as f64 / elapsed;
+        self.simulated_time_ratio = (!self.window_simulation_time_unknown)
+            .then_some(self.window_simulated_seconds / elapsed);
+        self.average_step_ms = if self.window_step_count == 0 {
+            0.0
+        } else {
+            self.window_step_wall_seconds / self.window_step_count as f64 * 1000.0
+        };
+
+        self.window_elapsed = 0.0;
+        self.window_step_count = 0;
+        self.window_simulated_seconds = 0.0;
+        self.window_step_wall_seconds = 0.0;
+        self.window_simulation_time_unknown = false;
+    }
+}
+
+#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+#[derive(Default)]
+struct PhysicsMotionObservation {
+    started_at: Option<f64>,
+    samples: VecDeque<(f64, f64)>,
+    vertical_speed: Option<f64>,
+    impact_after: Option<f64>,
+    next_ui_update: f64,
+}
+
+#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+fn update_physics_telemetry(
+    real_time: Res<Time<Real>>,
+    probe: Query<&Transform, With<PhysicsMotionProbe>>,
+    mut metrics: ResMut<PhysicsRuntimeMetrics>,
+    mut motion: Local<PhysicsMotionObservation>,
+    mut labels: Query<&mut Text, With<PhysicsTelemetryText>>,
+) {
+    let frame_delta = real_time.delta_secs_f64();
+    if frame_delta > 0.0 {
+        metrics.frame_deltas.push_back(frame_delta);
+        while metrics.frame_deltas.len() > 60 {
+            metrics.frame_deltas.pop_front();
+        }
+    }
+    metrics.update_window(frame_delta);
+
+    let now = real_time.elapsed_secs_f64();
+    let probe_status = if let Some(transform) = probe.iter().next() {
+        let height = f64::from(transform.translation.y);
+        let started_at = *motion.started_at.get_or_insert(now);
+        motion.samples.push_back((now, height));
+        while motion.samples.len() > 2
+            && motion
+                .samples
+                .front()
+                .is_some_and(|(sample_time, _)| now - sample_time > 0.3)
+        {
+            motion.samples.pop_front();
+        }
+
+        if let (Some((first_time, first_height)), Some((last_time, last_height))) =
+            (motion.samples.front(), motion.samples.back())
+        {
+            let elapsed = last_time - first_time;
+            motion.vertical_speed = (elapsed > 0.001)
+                .then_some((last_height - first_height) / elapsed);
+        }
+
+        if motion.impact_after.is_none() && height <= f64::from(MOTION_PROBE_RADIUS + 0.05) {
+            motion.impact_after = Some(now - started_at);
+        }
+
+        let speed = motion
+            .vertical_speed
+            .map(|value| format!("{value:+.2} m/s"))
+            .unwrap_or_else(|| "measuring".to_string());
+        let fall_status = motion
+            .impact_after
+            .map(|elapsed| format!("floor contact: {elapsed:.2} s"))
+            .unwrap_or_else(|| format!("falling: {:.2} s", now - started_at));
+        format!("Probe Y: {height:.2} m | Vy: {speed}\n{fall_status}")
+    } else {
+        "Motion probe: unavailable".to_string()
+    };
+
+    if now < motion.next_ui_update {
+        return;
+    }
+    motion.next_ui_update = now + 0.1;
+
+    let average_frame_seconds = if metrics.frame_deltas.is_empty() {
+        0.0
+    } else {
+        metrics.frame_deltas.iter().sum::<f64>() / metrics.frame_deltas.len() as f64
+    };
+    let fps = if average_frame_seconds > 0.0 {
+        1.0 / average_frame_seconds
+    } else {
+        0.0
+    };
+    let frame_ms = average_frame_seconds * 1000.0;
+    let simulated_rate = metrics
+        .simulated_time_ratio
+        .map(|value| format!("{value:.2}x"))
+        .unwrap_or_else(|| "n/a".to_string());
+    let content = format!(
+        "PHYSICS TELEMETRY\nFPS: {fps:.1} avg | Frame: {frame_ms:.2} ms\nSteps: {:.1}/s | Sim rate: {simulated_rate}\nStep cost: {:.3} ms avg\n{}\n{probe_status}",
+        metrics.physics_steps_per_second,
+        metrics.average_step_ms,
+        backend::timestep_label(),
+    );
+
+    for mut label in &mut labels {
+        if label.0 != content {
+            label.0.clone_from(&content);
+        }
     }
 }
 
@@ -165,6 +352,7 @@ fn setup_course(
     mut materials: ResMut<Assets<StandardMaterial>>,
 ) {
     commands.insert_resource(PhysicsSpawnRandom::default());
+    commands.insert_resource(PhysicsRuntimeMetrics::default());
     commands.spawn(physics_camera_bundle());
     commands.spawn((
         ExperimentEntity,
@@ -232,6 +420,12 @@ fn setup_course(
     ));
 
     backend::spawn_colliders(&mut commands, &mut meshes, dynamic_material);
+    let probe_material = materials.add(StandardMaterial {
+        base_color: Color::srgb(0.95, 0.68, 0.18),
+        perceptual_roughness: 0.58,
+        ..default()
+    });
+    backend::spawn_motion_probe(&mut commands, &mut meshes, probe_material);
 }
 
 #[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
@@ -349,6 +543,15 @@ fn setup_physics_controls(mut commands: Commands) {
                         TextColor(Color::srgb(0.9, 0.9, 0.88)),
                     ));
                 });
+            panel.spawn((
+                Text::new("Collecting physics telemetry…"),
+                TextFont {
+                    font_size: FontSize::Px(13.0),
+                    ..default()
+                },
+                TextColor(Color::srgb(0.76, 0.79, 0.82)),
+                PhysicsTelemetryText,
+            ));
         });
 }
 
@@ -371,10 +574,35 @@ fn update_spawned_object_count(
 #[cfg(feature = "physics-avian")]
 mod backend {
     use super::*;
-    use avian3d::prelude::{Collider, PhysicsPlugins, Restitution, RigidBody};
+    use avian3d::{
+        prelude::{Collider, PhysicsPlugins, Restitution, RigidBody},
+        schedule::{PhysicsSchedule, PhysicsStepSystems},
+    };
 
     pub(super) fn install(app: &mut App) {
-        app.add_plugins(PhysicsPlugins::default().with_length_unit(1.0));
+        app.add_plugins(PhysicsPlugins::default().with_length_unit(1.0))
+            .add_systems(
+                PhysicsSchedule,
+                (
+                    begin_physics_step.before(PhysicsStepSystems::First),
+                    finish_avian_physics_step.after(PhysicsStepSystems::Last),
+                ),
+            );
+    }
+
+    fn begin_physics_step(mut metrics: ResMut<PhysicsRuntimeMetrics>) {
+        metrics.begin_step();
+    }
+
+    fn finish_avian_physics_step(
+        mut metrics: ResMut<PhysicsRuntimeMetrics>,
+        physics_time: Res<Time>,
+    ) {
+        metrics.finish_step(Some(physics_time.delta_secs_f64()));
+    }
+
+    pub(super) fn timestep_label() -> &'static str {
+        "Timestep: fixed (Avian)"
     }
 
     pub(super) fn spawn_colliders(
@@ -451,6 +679,24 @@ mod backend {
         ));
     }
 
+    pub(super) fn spawn_motion_probe(
+        commands: &mut Commands,
+        meshes: &mut Assets<Mesh>,
+        material: Handle<StandardMaterial>,
+    ) {
+        commands.spawn((
+            ExperimentEntity,
+            PhysicsMotionProbe,
+            Name::new("Physics timing probe"),
+            RigidBody::Dynamic,
+            Mesh3d(meshes.add(Sphere::new(MOTION_PROBE_RADIUS))),
+            MeshMaterial3d(material),
+            Collider::sphere(MOTION_PROBE_RADIUS),
+            Restitution::new(0.0),
+            Transform::from_xyz(8.0, 8.0, 8.0),
+        ));
+    }
+
     pub(super) fn spawn_dynamic_body(
         commands: &mut Commands,
         mesh: Handle<Mesh>,
@@ -487,11 +733,45 @@ mod backend {
 mod backend {
     use super::*;
     use bevy_rapier3d::prelude::{
-        Collider, NoUserData, RapierPhysicsPlugin, Restitution, RigidBody,
+        Collider, NoUserData, PhysicsSet, RapierPhysicsPlugin, Restitution, RigidBody,
+        TimestepMode,
     };
 
     pub(super) fn install(app: &mut App) {
-        app.add_plugins(RapierPhysicsPlugin::<NoUserData>::default());
+        app.add_plugins(RapierPhysicsPlugin::<NoUserData>::default())
+            .add_systems(
+                PostUpdate,
+                (
+                    begin_physics_step.before(PhysicsSet::StepSimulation),
+                    finish_rapier_physics_step.after(PhysicsSet::StepSimulation),
+                ),
+            );
+    }
+
+    fn begin_physics_step(mut metrics: ResMut<PhysicsRuntimeMetrics>) {
+        metrics.begin_step();
+    }
+
+    fn finish_rapier_physics_step(
+        mut metrics: ResMut<PhysicsRuntimeMetrics>,
+        real_time: Res<Time<Real>>,
+        timestep: Res<TimestepMode>,
+    ) {
+        let frame_delta = real_time.delta_secs_f64();
+        let simulated_delta = match *timestep {
+            TimestepMode::Variable {
+                max_dt,
+                time_scale,
+                ..
+            } => Some((frame_delta * f64::from(time_scale)).min(f64::from(max_dt))),
+            TimestepMode::Fixed { dt, .. } => Some(f64::from(dt)),
+            TimestepMode::Interpolated { .. } => None,
+        };
+        metrics.finish_step(simulated_delta);
+    }
+
+    pub(super) fn timestep_label() -> &'static str {
+        "Timestep: variable (max 16.67 ms)"
     }
 
     pub(super) fn spawn_colliders(
@@ -565,6 +845,24 @@ mod backend {
             Collider::cuboid(0.3, 0.3, 0.3),
             Restitution::coefficient(0.1),
             Transform::from_xyz(3.0, 4.0, -1.5),
+        ));
+    }
+
+    pub(super) fn spawn_motion_probe(
+        commands: &mut Commands,
+        meshes: &mut Assets<Mesh>,
+        material: Handle<StandardMaterial>,
+    ) {
+        commands.spawn((
+            ExperimentEntity,
+            PhysicsMotionProbe,
+            Name::new("Physics timing probe"),
+            RigidBody::Dynamic,
+            Mesh3d(meshes.add(Sphere::new(MOTION_PROBE_RADIUS))),
+            MeshMaterial3d(material),
+            Collider::ball(MOTION_PROBE_RADIUS),
+            Restitution::coefficient(0.0),
+            Transform::from_xyz(8.0, 8.0, 8.0),
         ));
     }
 
