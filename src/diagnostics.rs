@@ -132,6 +132,7 @@ pub(crate) fn spawn_panel(commands: &mut Commands) {
                     ..default()
                 },
                 TextColor(Color::srgb(0.72, 0.75, 0.78)),
+                Pickable::IGNORE,
                 DiagnosticsText,
             ));
         });
