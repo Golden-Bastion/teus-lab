@@ -50,10 +50,7 @@ impl Plugin for PhysicsExperimentPlugin {
             )
             .add_systems(
                 Update,
-                (
-                    update_spawned_object_count,
-                    update_physics_controls_scroll,
-                )
+                (update_spawned_object_count, update_physics_controls_scroll)
                     .run_if(in_state(LabScreen::Physics)),
             );
     }
@@ -693,9 +690,7 @@ fn update_physics_controls_scroll(
                 );
                 touch_drag.last_position = touch.position;
             }
-            TouchPhase::Ended | TouchPhase::Canceled
-                if touch_drag.pointer_id == Some(touch.id) =>
-            {
+            TouchPhase::Ended | TouchPhase::Canceled if touch_drag.pointer_id == Some(touch.id) => {
                 touch_drag.pointer_id = None;
             }
             _ => {}
