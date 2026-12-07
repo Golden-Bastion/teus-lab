@@ -150,7 +150,7 @@ fn update_physics_telemetry(
             && motion
                 .samples
                 .front()
-                .is_some_and(|(sample_time, _)| now - sample_time > 0.3)
+                .is_some_and(|(sample_time, _)| now - *sample_time > 0.3)
         {
             motion.samples.pop_front();
         }
@@ -158,9 +158,9 @@ fn update_physics_telemetry(
         if let (Some((first_time, first_height)), Some((last_time, last_height))) =
             (motion.samples.front(), motion.samples.back())
         {
-            let elapsed = last_time - first_time;
+            let elapsed = *last_time - *first_time;
             motion.vertical_speed =
-                (elapsed > 0.001).then_some((last_height - first_height) / elapsed);
+                (elapsed > 0.001).then_some((*last_height - *first_height) / elapsed);
         }
 
         if motion.impact_after.is_none() && height <= f64::from(MOTION_PROBE_RADIUS + 0.05) {
@@ -732,8 +732,9 @@ mod backend {
 #[cfg(feature = "physics-rapier")]
 mod backend {
     use super::*;
-    use bevy_rapier3d::prelude::{
-        Collider, NoUserData, PhysicsSet, RapierPhysicsPlugin, Restitution, RigidBody, TimestepMode,
+    use bevy_rapier3d::{
+        plugin::{PhysicsSet, TimestepMode},
+        prelude::{Collider, NoUserData, RapierPhysicsPlugin, Restitution, RigidBody},
     };
 
     pub(super) fn install(app: &mut App) {
@@ -753,23 +754,42 @@ mod backend {
 
     fn finish_rapier_physics_step(
         mut metrics: ResMut<PhysicsRuntimeMetrics>,
-        real_time: Res<Time<Real>>,
         physics_time: Res<Time>,
         timestep: Res<TimestepMode>,
     ) {
-        let frame_delta = physics_time.delta_secs_f64();
-        let simulated_delta = match *timestep {
+        let simulated_delta = rapier_simulated_delta(&timestep, physics_time.delta_secs_f64());
+        metrics.finish_step(simulated_delta);
+    }
+
+    fn rapier_simulated_delta(timestep: &TimestepMode, frame_delta: f64) -> Option<f64> {
+        match *timestep {
             TimestepMode::Variable {
                 max_dt, time_scale, ..
             } => Some((frame_delta * f64::from(time_scale)).min(f64::from(max_dt))),
             TimestepMode::Fixed { dt, .. } => Some(f64::from(dt)),
             TimestepMode::Interpolated { .. } => None,
-        };
-        metrics.finish_step(simulated_delta);
+        }
     }
 
     pub(super) fn timestep_label() -> &'static str {
         "Timestep: variable (max 16.67 ms)"
+    }
+
+
+    #[cfg(test)]
+    #[test]
+    fn variable_timestep_caps_simulated_time_per_frame() {
+        let mode = TimestepMode::Variable {
+            max_dt: 1.0 / 60.0,
+            time_scale: 1.0,
+            substeps: 1,
+        };
+
+        let thirty_fps_delta = rapier_simulated_delta(&mode, 1.0 / 30.0).unwrap();
+        let sixty_fps_delta = rapier_simulated_delta(&mode, 1.0 / 60.0).unwrap();
+
+        assert!((thirty_fps_delta - 1.0 / 60.0).abs() < 0.000_001);
+        assert!((sixty_fps_delta - 1.0 / 60.0).abs() < 0.000_001);
     }
 
     pub(super) fn spawn_colliders(
