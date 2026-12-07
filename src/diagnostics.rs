@@ -1,10 +1,7 @@
 //! Shared device and graphics-adapter diagnostics for the lab shell.
 
 use bevy::{
-    input::{
-        mouse::{MouseScrollUnit, MouseWheel},
-        prelude::*,
-    },
+    input::mouse::{MouseScrollUnit, MouseWheel},
     picking::hover::HoverMap,
     prelude::*,
     render::{renderer::RenderAdapterInfo, ExtractSchedule, MainWorld, RenderApp},
@@ -156,7 +153,7 @@ fn update_diagnostics_scroll(
                 if let Ok((mut position, computed)) = panels.get_mut(*entity) {
                     position.0 = scroll_position_after_delta(
                         position.0,
-                        Vec2::new(0.0, -delta),
+                        Vec2::new(0.0, delta),
                         max_scroll_offset(computed),
                     );
                 }
