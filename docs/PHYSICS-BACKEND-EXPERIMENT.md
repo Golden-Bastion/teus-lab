@@ -23,6 +23,12 @@ The same visible course and collider placements are used for both backends:
 
 The backend-specific collider dimensions are translated to the same world-space dimensions. Both plugins use their default simulation settings, with optional parallel execution disabled in both builds to keep the initial comparison single-threaded. Do not tune one backend independently to make it look better.
 
+## Randomized load controls
+
+The physics screen provides **Add random body** and **Remove random body** controls. Added bodies are randomly selected spheres, cuboids, or capsules with varied dimensions, positions, colours, and restitution. The fixed-seed generator produces the same sequence in both backend builds, making repeated comparisons more controlled. Removal selects only a body added by these controls; the original course bodies are preserved. The number of generated bodies is displayed, and spawning is capped at 128 bodies.
+
+For a side-by-side load check, start each backend from a fresh experiment, add the same number of bodies, and compare after the same settling period. Use the on-screen count to keep loads matched. Until frame-time instrumentation is available, perceived smoothness is only a subjective observation and must not be reported as a measured speed advantage.
+
 ## Build variants
 
 Desktop:
@@ -67,3 +73,8 @@ Do not choose based on API preference alone. The eventual decision should accoun
 5. Bevy upgrade compatibility, maintenance activity, and integration cost.
 
 No performance or compatibility conclusion should be recorded until actual runtime measurements are available.
+
+
+## Initial manual observation (7 December 2026)
+
+Both backend builds have been manually exercised without observed functional defects. Avian felt faster subjectively, but no timing data have been collected. Treat that impression as a question for matched-load measurement, not as a performance conclusion.
