@@ -48,7 +48,7 @@ cargo run --features physics-avian
 cargo run --features physics-rapier
 ```
 
-The course includes a floor, ramp, two step heights, a wall, and falling sphere, capsule, and box bodies. The default build remains renderer-only. See [the physics experiment protocol](docs/PHYSICS-BACKEND-EXPERIMENT.md) for the comparison criteria and observation checklist.
+The course includes a floor, ramp, two step heights, a wall, and falling sphere, capsule, and box bodies. On-screen controls add and remove up to 128 randomized test bodies (spheres, boxes, and capsules); the generated sequence is fixed-seed so both backend builds receive the same test objects. The default build remains renderer-only. See [the physics experiment protocol](docs/PHYSICS-BACKEND-EXPERIMENT.md) for the comparison criteria and observation checklist.
 
 This is a backend feasibility test, not a production decision. The player-controller comparison remains a separate step.
 
