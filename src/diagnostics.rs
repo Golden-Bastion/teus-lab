@@ -206,9 +206,7 @@ fn update_diagnostics_scroll(
                 );
                 touch_drag.last_position = touch.position;
             }
-            TouchPhase::Ended | TouchPhase::Canceled
-                if touch_drag.pointer_id == Some(touch.id) =>
-            {
+            TouchPhase::Ended | TouchPhase::Canceled if touch_drag.pointer_id == Some(touch.id) => {
                 touch_drag.pointer_id = None;
             }
             _ => {}
@@ -346,21 +344,11 @@ mod tests {
         let max_offset = Vec2::new(0.0, 120.0);
 
         assert_eq!(
-            touch_scroll_position(
-                Vec2::new(0.0, 40.0),
-                Vec2::new(0.0, -30.0),
-                1.0,
-                max_offset,
-            ),
+            touch_scroll_position(Vec2::new(0.0, 40.0), Vec2::new(0.0, -30.0), 1.0, max_offset,),
             Vec2::new(0.0, 70.0),
         );
         assert_eq!(
-            touch_scroll_position(
-                Vec2::new(0.0, 40.0),
-                Vec2::new(0.0, 50.0),
-                0.5,
-                max_offset,
-            ),
+            touch_scroll_position(Vec2::new(0.0, 40.0), Vec2::new(0.0, 50.0), 0.5, max_offset,),
             Vec2::new(0.0, 15.0),
         );
         assert_eq!(
