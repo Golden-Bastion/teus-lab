@@ -105,6 +105,25 @@ fn android_game_root() -> Result<PathBuf, String> {
     Ok(PathBuf::from(root))
 }
 
+fn spatial_camera_bundle(camera_position: Vec3) -> impl Bundle {
+    (
+        ExperimentEntity,
+        Camera3d::default(),
+        IsDefaultUiCamera,
+        // Bevy's default camera tonemapper depends on optional LUT assets that
+        // this lightweight lab deliberately does not bundle.
+        Tonemapping::Linear,
+        Projection::from(OrthographicProjection {
+            scaling_mode: bevy::camera::ScalingMode::FixedVertical {
+                viewport_height: CAMERA_HEIGHT,
+            },
+            ..OrthographicProjection::default_3d()
+        }),
+        Msaa::Off,
+        Transform::from_translation(camera_position).looking_at(Vec3::ZERO, Vec3::Y),
+    )
+}
+
 fn shadow_cascade_config() -> CascadeShadowConfig {
     CascadeShadowConfigBuilder {
         num_cascades: SHADOW_CASCADE_COUNT,
@@ -123,21 +142,7 @@ fn setup(
     let camera_position = Vec3::new(10.0, 14.0, 10.0);
     let sprite_rotation = Quat::from_rotation_y(PI * 0.25);
 
-    commands.spawn((
-        ExperimentEntity,
-        Camera3d::default(),
-        // The optional tonemapping LUT bundle is intentionally not enabled.
-        // Use the direct output path instead of Bevy's LUT-backed default.
-        Tonemapping::None,
-        Projection::from(OrthographicProjection {
-            scaling_mode: bevy::camera::ScalingMode::FixedVertical {
-                viewport_height: CAMERA_HEIGHT,
-            },
-            ..OrthographicProjection::default_3d()
-        }),
-        Msaa::Off,
-        Transform::from_translation(camera_position).looking_at(Vec3::ZERO, Vec3::Y),
-    ));
+    commands.spawn(spatial_camera_bundle(camera_position));
 
     // Keep one directional light and a bounded cascade budget. L toggles its
     // shadow maps for a direct comparison against the same scene without them.
@@ -492,6 +497,20 @@ fn toggle_shadow_maps(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn spatial_camera_routes_ui_and_avoids_tonemapping_lut_dependencies() {
+        let mut world = World::new();
+        let camera = world
+            .spawn(spatial_camera_bundle(Vec3::new(10.0, 14.0, 10.0)))
+            .id();
+
+        assert!(world.get::<IsDefaultUiCamera>(camera).is_some());
+        assert!(matches!(
+            world.get::<Tonemapping>(camera),
+            Some(Tonemapping::Linear)
+        ));
+    }
 
     #[test]
     fn shadow_configuration_uses_one_bounded_cascade() {
