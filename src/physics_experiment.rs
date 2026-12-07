@@ -116,7 +116,7 @@ impl PhysicsRuntimeMetrics {
 }
 
 #[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
-#[derive(Default)]
+#[derive(Resource, Default)]
 struct PhysicsMotionObservation {
     started_at: Option<f64>,
     samples: VecDeque<(f64, f64)>,
@@ -130,7 +130,7 @@ fn update_physics_telemetry(
     real_time: Res<Time<Real>>,
     probe: Query<&Transform, With<PhysicsMotionProbe>>,
     mut metrics: ResMut<PhysicsRuntimeMetrics>,
-    mut motion: Local<PhysicsMotionObservation>,
+    mut motion: ResMut<PhysicsMotionObservation>,
     mut labels: Query<&mut Text, With<PhysicsTelemetryText>>,
 ) {
     let frame_delta = real_time.delta_secs_f64();
@@ -353,6 +353,7 @@ fn setup_course(
 ) {
     commands.insert_resource(PhysicsSpawnRandom::default());
     commands.insert_resource(PhysicsRuntimeMetrics::default());
+    commands.insert_resource(PhysicsMotionObservation::default());
     commands.spawn(physics_camera_bundle());
     commands.spawn((
         ExperimentEntity,
