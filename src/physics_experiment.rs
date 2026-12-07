@@ -717,6 +717,7 @@ fn update_physics_controls_scroll(
     }
 }
 
+#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
 fn update_spawned_object_count(
     objects: Query<(), With<SpawnedPhysicsObject>>,
     mut labels: Query<&mut Text, With<SpawnedObjectCountText>>,
