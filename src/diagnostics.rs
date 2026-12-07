@@ -8,6 +8,7 @@ use bevy::{
     picking::hover::HoverMap,
     prelude::*,
     render::{renderer::RenderAdapterInfo, ExtractSchedule, MainWorld, RenderApp},
+    ui::UiGlobalTransform,
 };
 
 use crate::lab::LabUiEntity;
