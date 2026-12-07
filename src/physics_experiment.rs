@@ -29,16 +29,15 @@ impl Plugin for PhysicsExperimentPlugin {
                 update_physics_telemetry.run_if(in_state(LabScreen::Physics)),
             )
             .add_systems(
-            OnEnter(LabScreen::Physics),
-            (setup_course, setup_physics_controls),
-        )
-        .add_systems(
-            Update,
-            update_spawned_object_count.run_if(in_state(LabScreen::Physics)),
-        );
+                OnEnter(LabScreen::Physics),
+                (setup_course, setup_physics_controls),
+            )
+            .add_systems(
+                Update,
+                update_spawned_object_count.run_if(in_state(LabScreen::Physics)),
+            );
     }
 }
-
 
 #[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
 const MOTION_PROBE_RADIUS: f32 = 0.35;
@@ -160,8 +159,8 @@ fn update_physics_telemetry(
             (motion.samples.front(), motion.samples.back())
         {
             let elapsed = last_time - first_time;
-            motion.vertical_speed = (elapsed > 0.001)
-                .then_some((last_height - first_height) / elapsed);
+            motion.vertical_speed =
+                (elapsed > 0.001).then_some((last_height - first_height) / elapsed);
         }
 
         if motion.impact_after.is_none() && height <= f64::from(MOTION_PROBE_RADIUS + 0.05) {
@@ -734,8 +733,7 @@ mod backend {
 mod backend {
     use super::*;
     use bevy_rapier3d::prelude::{
-        Collider, NoUserData, PhysicsSet, RapierPhysicsPlugin, Restitution, RigidBody,
-        TimestepMode,
+        Collider, NoUserData, PhysicsSet, RapierPhysicsPlugin, Restitution, RigidBody, TimestepMode,
     };
 
     pub(super) fn install(app: &mut App) {
@@ -761,9 +759,7 @@ mod backend {
         let frame_delta = real_time.delta_secs_f64();
         let simulated_delta = match *timestep {
             TimestepMode::Variable {
-                max_dt,
-                time_scale,
-                ..
+                max_dt, time_scale, ..
             } => Some((frame_delta * f64::from(time_scale)).min(f64::from(max_dt))),
             TimestepMode::Fixed { dt, .. } => Some(f64::from(dt)),
             TimestepMode::Interpolated { .. } => None,
