@@ -12,7 +12,7 @@ The shell is responsible for application startup, experiment selection, navigati
 
 A diagnostics panel is visible on the home screen and during experiments. It reports the desktop platform or Android manufacturer/model, architecture, selected graphics adapter, wgpu backend, adapter type, driver details, and vendor/device identifiers. Adapter information is read from Bevy's active renderer; it is not inferred from the operating system or a manually selected backend.
 
-On experiment screens, the 3D scene camera renders first and the lab UI camera is layered above it. The UI camera uses a non-clearing output so the navigation controls and diagnostics remain visible without erasing the experiment scene.
+On experiment screens, the scene's 3D camera is also the default UI camera. Navigation controls and diagnostics are routed through that camera instead of a second compositing camera. Both 3D experiments explicitly use linear tonemapping, so the renderer-only Android build does not depend on optional tonemapping LUT assets.
 
 ## Available experiments
 
