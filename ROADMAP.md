@@ -8,7 +8,8 @@
 - [x] Register the spatial renderer and physics course as separate experiments.
 - [x] Keep the renderer-only baseline and optional Avian/Rapier feature selection.
 - [x] Show shared platform and graphics-adapter diagnostics on the home screen and in experiments.
-- [x] Layer experiment navigation and diagnostics over 3D scenes without clearing the scene output.
+- [x] Route experiment navigation and diagnostics through the active 3D scene camera.
+- [x] Use LUT-independent linear tonemapping for both 3D experiments.
 
 ## Next
 
