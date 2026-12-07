@@ -775,7 +775,6 @@ mod backend {
         "Timestep: variable (max 16.67 ms)"
     }
 
-
     #[cfg(test)]
     #[test]
     fn variable_timestep_caps_simulated_time_per_frame() {
