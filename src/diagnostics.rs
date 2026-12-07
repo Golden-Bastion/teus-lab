@@ -1,6 +1,7 @@
 //! Shared device and graphics-adapter diagnostics for the lab shell.
 
 use bevy::{
+    input::mouse::MouseScrollUnit,
     prelude::*,
     render::{renderer::RenderAdapterInfo, ExtractSchedule, MainWorld, RenderApp},
 };
@@ -87,7 +88,7 @@ pub(crate) fn spawn_panel(commands: &mut Commands) {
             LabUiEntity,
         ))
         .observe(
-            |_: On<Pointer<DragStart>>,
+            |_: On<PointerDragStart>,
              mut panel: Query<(&ScrollPosition, &mut DiagnosticsScrollStart)>| {
                 let Ok((position, mut start)) = panel.single_mut() else {
                     return;
@@ -96,7 +97,7 @@ pub(crate) fn spawn_panel(commands: &mut Commands) {
             },
         )
         .observe(
-            |drag: On<Pointer<Drag>>,
+            |drag: On<PointerDrag>,
              ui_scale: Res<UiScale>,
              mut panel: Query<(
                 &mut ScrollPosition,
@@ -115,7 +116,7 @@ pub(crate) fn spawn_panel(commands: &mut Commands) {
             },
         )
         .observe(
-            |mut scroll: On<Pointer<Scroll>>,
+            |mut scroll: On<PointerScroll>,
              mut panel: Query<(&mut ScrollPosition, &ComputedNode)>| {
                 let Ok((mut position, computed)) = panel.single_mut() else {
                     return;
