@@ -6,6 +6,9 @@
 use bevy::prelude::*;
 
 #[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+use bevy::core_pipeline::tonemapping::Tonemapping;
+
+#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
 use crate::lab::{ExperimentEntity, LabScreen};
 
 pub(crate) struct PhysicsExperimentPlugin;
@@ -19,16 +22,24 @@ impl Plugin for PhysicsExperimentPlugin {
 }
 
 #[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+fn physics_camera_bundle() -> impl Bundle {
+    (
+        ExperimentEntity,
+        Camera3d::default(),
+        IsDefaultUiCamera,
+        // Avoid the default LUT-backed tonemapper in the minimal Android build.
+        Tonemapping::Linear,
+        Transform::from_xyz(11.0, 13.0, 11.0).looking_at(Vec3::ZERO, Vec3::Y),
+    )
+}
+
+#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
 fn setup_course(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
 ) {
-    commands.spawn((
-        ExperimentEntity,
-        Camera3d::default(),
-        Transform::from_xyz(11.0, 13.0, 11.0).looking_at(Vec3::ZERO, Vec3::Y),
-    ));
+    commands.spawn(physics_camera_bundle());
     commands.spawn((
         ExperimentEntity,
         DirectionalLight {
@@ -263,6 +274,23 @@ mod backend {
             Collider::cuboid(0.3, 0.3, 0.3),
             Restitution::coefficient(0.1),
             Transform::from_xyz(3.0, 4.0, -1.5),
+        ));
+    }
+}
+
+#[cfg(all(test, any(feature = "physics-avian", feature = "physics-rapier")))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn physics_camera_routes_ui_and_avoids_tonemapping_lut_dependencies() {
+        let mut world = World::new();
+        let camera = world.spawn(physics_camera_bundle()).id();
+
+        assert!(world.get::<IsDefaultUiCamera>(camera).is_some());
+        assert!(matches!(
+            world.get::<Tonemapping>(camera),
+            Some(Tonemapping::Linear)
         ));
     }
 }
