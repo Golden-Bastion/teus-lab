@@ -11,10 +11,11 @@
 - [x] Route experiment navigation and diagnostics through the active 3D scene camera.
 - [x] Use LUT-independent linear tonemapping for both 3D experiments.
 - [x] Add fixed-seed, capped random-body spawn/removal controls to the physics experiment.
+- [x] Add physics timing and motion telemetry for matched-load backend comparisons.
 
 ## Next
 
-- [ ] Add a reusable frame-time and resource observation overlay for recording matched-load backend performance.
+- [ ] Extend runtime observation with broader resource/memory metrics where supported.
 - [ ] Add scenario registration within experiments for repeatable test cases.
 - [ ] Add a character-movement comparison to the physics experiment (grounding, slope limits, autostep, sliding, and collision response).
 - [ ] Verify selection persistence and experiment switching on Android.
