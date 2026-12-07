@@ -9,7 +9,7 @@ use bevy::prelude::*;
 use bevy::core_pipeline::tonemapping::Tonemapping;
 
 #[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
-use crate::lab::{ExperimentEntity, LabScreen};
+use crate::lab::{ExperimentEntity, LabScreen, LabUiEntity};
 
 pub(crate) struct PhysicsExperimentPlugin;
 
@@ -17,7 +17,133 @@ impl Plugin for PhysicsExperimentPlugin {
     fn build(&self, app: &mut App) {
         backend::install(app);
         #[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
-        app.add_systems(OnEnter(LabScreen::Physics), setup_course);
+        app.add_systems(
+            OnEnter(LabScreen::Physics),
+            (setup_course, setup_physics_controls),
+        )
+        .add_systems(
+            Update,
+            update_spawned_object_count.run_if(in_state(LabScreen::Physics)),
+        );
+    }
+}
+
+
+#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+const MAX_SPAWNED_OBJECTS: usize = 128;
+
+#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+#[derive(Component)]
+struct SpawnedPhysicsObject;
+
+#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+#[derive(Component)]
+struct SpawnedObjectCountText;
+
+#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum SpawnedShape {
+    Sphere { radius: f32 },
+    Cuboid { half_extents: Vec3 },
+    Capsule { radius: f32, half_length: f32 },
+}
+
+#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+impl SpawnedShape {
+    fn mesh(self, meshes: &mut Assets<Mesh>) -> Handle<Mesh> {
+        match self {
+            Self::Sphere { radius } => meshes.add(Sphere::new(radius)),
+            Self::Cuboid { half_extents } => meshes.add(Cuboid::new(
+                half_extents.x * 2.0,
+                half_extents.y * 2.0,
+                half_extents.z * 2.0,
+            )),
+            Self::Capsule {
+                radius,
+                half_length,
+            } => meshes.add(Capsule3d::new(radius, half_length)),
+        }
+    }
+}
+
+#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct PhysicsSpawnSpec {
+    shape: SpawnedShape,
+    position: Vec3,
+    color: Color,
+    restitution: f32,
+}
+
+#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+#[derive(Resource)]
+struct PhysicsSpawnRandom(u64);
+
+#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+impl Default for PhysicsSpawnRandom {
+    fn default() -> Self {
+        // A fixed seed makes the generated sequence repeatable across restarts
+        // and backend builds, which is useful for side-by-side comparisons.
+        Self(0x5445_5553_4C41_4201)
+    }
+}
+
+#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+impl PhysicsSpawnRandom {
+    fn next_u64(&mut self) -> u64 {
+        let mut value = self.0;
+        value ^= value << 13;
+        value ^= value >> 7;
+        value ^= value << 17;
+        self.0 = value;
+        value
+    }
+
+    fn range_f32(&mut self, minimum: f32, maximum: f32) -> f32 {
+        let unit = (self.next_u64() >> 40) as f32 / (1_u32 << 24) as f32;
+        minimum + (maximum - minimum) * unit
+    }
+
+    fn choose_index(&mut self, length: usize) -> Option<usize> {
+        if length == 0 {
+            None
+        } else {
+            Some((self.next_u64() as usize) % length)
+        }
+    }
+
+    fn next_spawn_spec(&mut self) -> PhysicsSpawnSpec {
+        let shape = match self.next_u64() % 3 {
+            0 => SpawnedShape::Sphere {
+                radius: self.range_f32(0.2, 0.45),
+            },
+            1 => SpawnedShape::Cuboid {
+                half_extents: Vec3::new(
+                    self.range_f32(0.18, 0.38),
+                    self.range_f32(0.18, 0.38),
+                    self.range_f32(0.18, 0.38),
+                ),
+            },
+            _ => SpawnedShape::Capsule {
+                radius: self.range_f32(0.18, 0.3),
+                half_length: self.range_f32(0.2, 0.45),
+            },
+        };
+
+        PhysicsSpawnSpec {
+            shape,
+            position: Vec3::new(
+                self.range_f32(-7.0, 7.0),
+                self.range_f32(3.0, 8.0),
+                self.range_f32(-7.0, 7.0),
+            ),
+            color: Color::srgb(
+                self.range_f32(0.25, 0.85),
+                self.range_f32(0.25, 0.85),
+                self.range_f32(0.25, 0.85),
+            ),
+            restitution: self.range_f32(0.05, 0.65),
+        }
     }
 }
 
@@ -39,6 +165,7 @@ fn setup_course(
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
 ) {
+    commands.insert_resource(PhysicsSpawnRandom::default());
     commands.spawn(physics_camera_bundle());
     commands.spawn((
         ExperimentEntity,
@@ -106,6 +233,141 @@ fn setup_course(
     ));
 
     backend::spawn_colliders(&mut commands, &mut meshes, dynamic_material);
+}
+
+
+#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+fn setup_physics_controls(mut commands: Commands) {
+    commands
+        .spawn((
+            Node {
+                position_type: PositionType::Absolute,
+                left: Val::Px(16.0),
+                top: Val::Px(132.0),
+                width: Val::Px(248.0),
+                flex_direction: FlexDirection::Column,
+                row_gap: Val::Px(8.0),
+                padding: UiRect::all(Val::Px(10.0)),
+                ..default()
+            },
+            BackgroundColor(Color::srgba(0.025, 0.03, 0.04, 0.9)),
+            LabUiEntity,
+        ))
+        .with_children(|panel| {
+            panel.spawn((
+                Text::new("RANDOM TEST BODIES"),
+                TextFont {
+                    font_size: FontSize::Px(13.0),
+                    ..default()
+                },
+                TextColor(Color::srgb(0.76, 0.79, 0.82)),
+            ));
+            panel.spawn((
+                Text::new(format!("Spawned bodies: 0/{MAX_SPAWNED_OBJECTS}")),
+                TextFont {
+                    font_size: FontSize::Px(14.0),
+                    ..default()
+                },
+                TextColor(Color::srgb(0.9, 0.9, 0.88)),
+                SpawnedObjectCountText,
+            ));
+            panel
+                .spawn((
+                    Button,
+                    Hovered::default(),
+                    Node {
+                        width: Val::Percent(100.0),
+                        min_height: Val::Px(44.0),
+                        justify_content: JustifyContent::Center,
+                        align_items: AlignItems::Center,
+                        padding: UiRect::all(Val::Px(8.0)),
+                        ..default()
+                    },
+                    BackgroundColor(Color::srgb(0.12, 0.14, 0.17)),
+                    observe(
+                        |_activate: On<Activate>,
+                         mut commands: Commands,
+                         mut meshes: ResMut<Assets<Mesh>>,
+                         mut materials: ResMut<Assets<StandardMaterial>>,
+                         mut random: ResMut<PhysicsSpawnRandom>,
+                         objects: Query<Entity, With<SpawnedPhysicsObject>>| {
+                            if objects.iter().count() >= MAX_SPAWNED_OBJECTS {
+                                return;
+                            }
+
+                            let spec = random.next_spawn_spec();
+                            let mesh = spec.shape.mesh(&mut meshes);
+                            let material = materials.add(StandardMaterial {
+                                base_color: spec.color,
+                                perceptual_roughness: 0.62,
+                                ..default()
+                            });
+                            backend::spawn_dynamic_body(&mut commands, mesh, material, spec);
+                        },
+                    ),
+                ))
+                .with_children(|button| {
+                    button.spawn((
+                        Text::new("Add random body"),
+                        TextFont {
+                            font_size: FontSize::Px(16.0),
+                            ..default()
+                        },
+                        TextColor(Color::srgb(0.9, 0.9, 0.88)),
+                    ));
+                });
+            panel
+                .spawn((
+                    Button,
+                    Hovered::default(),
+                    Node {
+                        width: Val::Percent(100.0),
+                        min_height: Val::Px(44.0),
+                        justify_content: JustifyContent::Center,
+                        align_items: AlignItems::Center,
+                        padding: UiRect::all(Val::Px(8.0)),
+                        ..default()
+                    },
+                    BackgroundColor(Color::srgb(0.12, 0.14, 0.17)),
+                    observe(
+                        |_activate: On<Activate>,
+                         mut commands: Commands,
+                         mut random: ResMut<PhysicsSpawnRandom>,
+                         objects: Query<Entity, With<SpawnedPhysicsObject>>| {
+                            let entities = objects.iter().collect::<Vec<_>>();
+                            if let Some(index) = random.choose_index(entities.len()) {
+                                commands.entity(entities[index]).despawn();
+                            }
+                        },
+                    ),
+                ))
+                .with_children(|button| {
+                    button.spawn((
+                        Text::new("Remove random body"),
+                        TextFont {
+                            font_size: FontSize::Px(16.0),
+                            ..default()
+                        },
+                        TextColor(Color::srgb(0.9, 0.9, 0.88)),
+                    ));
+                });
+        });
+}
+
+#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+fn update_spawned_object_count(
+    objects: Query<(), With<SpawnedPhysicsObject>>,
+    mut labels: Query<&mut Text, With<SpawnedObjectCountText>>,
+) {
+    let content = format!(
+        "Spawned bodies: {}/{MAX_SPAWNED_OBJECTS}",
+        objects.iter().count()
+    );
+    for mut label in &mut labels {
+        if label.0 != content {
+            label.0.clone_from(&content);
+        }
+    }
 }
 
 #[cfg(feature = "physics-avian")]
@@ -190,6 +452,38 @@ mod backend {
             Transform::from_xyz(3.0, 4.0, -1.5),
         ));
     }
+
+    pub(super) fn spawn_dynamic_body(
+        commands: &mut Commands,
+        mesh: Handle<Mesh>,
+        material: Handle<StandardMaterial>,
+        spec: PhysicsSpawnSpec,
+    ) {
+        let collider = match spec.shape {
+            SpawnedShape::Sphere { radius } => Collider::sphere(radius),
+            SpawnedShape::Cuboid { half_extents } => Collider::cuboid(
+                half_extents.x * 2.0,
+                half_extents.y * 2.0,
+                half_extents.z * 2.0,
+            ),
+            SpawnedShape::Capsule {
+                radius,
+                half_length,
+            } => Collider::capsule(radius, half_length * 2.0),
+        };
+        commands.spawn((
+            ExperimentEntity,
+            SpawnedPhysicsObject,
+            Name::new("Random physics test body"),
+            RigidBody::Dynamic,
+            Mesh3d(mesh),
+            MeshMaterial3d(material),
+            collider,
+            Restitution::new(spec.restitution),
+            Transform::from_translation(spec.position),
+        ));
+    }
+
 }
 
 #[cfg(feature = "physics-rapier")]
@@ -276,11 +570,70 @@ mod backend {
             Transform::from_xyz(3.0, 4.0, -1.5),
         ));
     }
+
+    pub(super) fn spawn_dynamic_body(
+        commands: &mut Commands,
+        mesh: Handle<Mesh>,
+        material: Handle<StandardMaterial>,
+        spec: PhysicsSpawnSpec,
+    ) {
+        let collider = match spec.shape {
+            SpawnedShape::Sphere { radius } => Collider::ball(radius),
+            SpawnedShape::Cuboid { half_extents } => Collider::cuboid(
+                half_extents.x,
+                half_extents.y,
+                half_extents.z,
+            ),
+            SpawnedShape::Capsule {
+                radius,
+                half_length,
+            } => Collider::capsule_y(half_length, radius),
+        };
+        commands.spawn((
+            ExperimentEntity,
+            SpawnedPhysicsObject,
+            Name::new("Random physics test body"),
+            RigidBody::Dynamic,
+            Mesh3d(mesh),
+            MeshMaterial3d(material),
+            collider,
+            Restitution::coefficient(spec.restitution),
+            Transform::from_translation(spec.position),
+        ));
+    }
+
 }
 
 #[cfg(all(test, any(feature = "physics-avian", feature = "physics-rapier")))]
 mod tests {
     use super::*;
+
+
+
+    #[test]
+    fn random_spawn_sequence_is_repeatable_and_stays_within_course_bounds() {
+        let mut first = PhysicsSpawnRandom::default();
+        let mut second = PhysicsSpawnRandom::default();
+
+        for _ in 0..256 {
+            let first_spec = first.next_spawn_spec();
+            let second_spec = second.next_spawn_spec();
+
+            assert_eq!(first_spec, second_spec);
+            assert!((-7.0..=7.0).contains(&first_spec.position.x));
+            assert!((3.0..=8.0).contains(&first_spec.position.y));
+            assert!((-7.0..=7.0).contains(&first_spec.position.z));
+            assert!((0.05..=0.65).contains(&first_spec.restitution));
+        }
+    }
+
+    #[test]
+    fn random_removal_does_not_choose_an_index_when_no_spawned_objects_exist() {
+        let mut random = PhysicsSpawnRandom::default();
+
+        assert_eq!(random.choose_index(0), None);
+        assert!(random.choose_index(1).is_some());
+    }
 
     #[test]
     fn physics_camera_routes_ui_and_avoids_tonemapping_lut_dependencies() {
