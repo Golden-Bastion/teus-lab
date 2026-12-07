@@ -28,7 +28,6 @@ impl Plugin for PhysicsExperimentPlugin {
     }
 }
 
-
 #[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
 const MAX_SPAWNED_OBJECTS: usize = 128;
 
@@ -234,7 +233,6 @@ fn setup_course(
 
     backend::spawn_colliders(&mut commands, &mut meshes, dynamic_material);
 }
-
 
 #[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
 fn setup_physics_controls(mut commands: Commands) {
@@ -483,7 +481,6 @@ mod backend {
             Transform::from_translation(spec.position),
         ));
     }
-
 }
 
 #[cfg(feature = "physics-rapier")]
@@ -579,11 +576,9 @@ mod backend {
     ) {
         let collider = match spec.shape {
             SpawnedShape::Sphere { radius } => Collider::ball(radius),
-            SpawnedShape::Cuboid { half_extents } => Collider::cuboid(
-                half_extents.x,
-                half_extents.y,
-                half_extents.z,
-            ),
+            SpawnedShape::Cuboid { half_extents } => {
+                Collider::cuboid(half_extents.x, half_extents.y, half_extents.z)
+            }
             SpawnedShape::Capsule {
                 radius,
                 half_length,
@@ -601,14 +596,11 @@ mod backend {
             Transform::from_translation(spec.position),
         ));
     }
-
 }
 
 #[cfg(all(test, any(feature = "physics-avian", feature = "physics-rapier")))]
 mod tests {
     use super::*;
-
-
 
     #[test]
     fn random_spawn_sequence_is_repeatable_and_stays_within_course_bounds() {
