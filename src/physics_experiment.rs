@@ -908,7 +908,7 @@ mod backend {
             } => {
                 // Rapier expects the half-height of the straight segment.
                 Collider::capsule_y(capsule_half_segment_length(segment_length), radius)
-            },
+            }
         };
         commands.spawn((
             ExperimentEntity,
