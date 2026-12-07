@@ -35,12 +35,7 @@ fn scroll_position_after_delta(current: Vec2, delta: Vec2, max_offset: Vec2) -> 
     (current - delta).clamp(Vec2::ZERO, max_offset.max(Vec2::ZERO))
 }
 
-fn drag_scroll_position(
-    start: Vec2,
-    distance: Vec2,
-    ui_scale: f32,
-    max_offset: Vec2,
-) -> Vec2 {
+fn drag_scroll_position(start: Vec2, distance: Vec2, ui_scale: f32, max_offset: Vec2) -> Vec2 {
     scroll_position_after_delta(start, distance / ui_scale.max(f32::EPSILON), max_offset)
 }
 
@@ -268,30 +263,15 @@ mod tests {
         let max_offset = Vec2::new(0.0, 100.0);
 
         assert_eq!(
-            drag_scroll_position(
-                Vec2::new(0.0, 40.0),
-                Vec2::new(0.0, -30.0),
-                1.0,
-                max_offset,
-            ),
+            drag_scroll_position(Vec2::new(0.0, 40.0), Vec2::new(0.0, -30.0), 1.0, max_offset,),
             Vec2::new(0.0, 70.0),
         );
         assert_eq!(
-            drag_scroll_position(
-                Vec2::new(0.0, 40.0),
-                Vec2::new(0.0, 80.0),
-                1.0,
-                max_offset,
-            ),
+            drag_scroll_position(Vec2::new(0.0, 40.0), Vec2::new(0.0, 80.0), 1.0, max_offset,),
             Vec2::ZERO,
         );
         assert_eq!(
-            drag_scroll_position(
-                Vec2::new(0.0, 90.0),
-                Vec2::new(0.0, -30.0),
-                1.0,
-                max_offset,
-            ),
+            drag_scroll_position(Vec2::new(0.0, 90.0), Vec2::new(0.0, -30.0), 1.0, max_offset,),
             max_offset,
         );
     }
@@ -301,19 +281,11 @@ mod tests {
         let max_offset = Vec2::new(0.0, 100.0);
 
         assert_eq!(
-            scroll_position_after_delta(
-                Vec2::new(0.0, 40.0),
-                Vec2::new(0.0, -20.0),
-                max_offset,
-            ),
+            scroll_position_after_delta(Vec2::new(0.0, 40.0), Vec2::new(0.0, -20.0), max_offset,),
             Vec2::new(0.0, 60.0),
         );
         assert_eq!(
-            scroll_position_after_delta(
-                Vec2::new(0.0, 95.0),
-                Vec2::new(0.0, -20.0),
-                max_offset,
-            ),
+            scroll_position_after_delta(Vec2::new(0.0, 95.0), Vec2::new(0.0, -20.0), max_offset,),
             max_offset,
         );
     }
