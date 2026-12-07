@@ -51,7 +51,6 @@ get_run_id () {
         new=$(gh run list --workflow=android-build.yml --event=workflow_dispatch \
             --limit 1 --json databaseId --jq '.[0].databaseId')
         [[ -n "$new" && "$new" != "$prev" ]] && { echo $new; spinner_stop; return 0; }
-        sleep 1
     done
     return 1
 }
@@ -63,32 +62,33 @@ get_job_id () {
         id=$(gh run view "$1" --json jobs \
             --jq '.jobs[] | select(.name | test("Android APK")) | .databaseId')
         [[ -n "$id" ]] && { echo $id; spinner_stop; return 0; }
-        sleep 1
     done
     return 1
 }
 
 ### Prepare Job/Run id ###
 if [[ ! $JOBID == <-> ]]; then  # <-> matches any int in zsh
-    printf "Getting run id"
+    print "Getting run id..."
     RUNID=$(get_run_id) || { echo "no run id"; exit 1; }
-    printf " %s" "$RUNID"
+    printf "Run id: %s\n" "$RUNID"
     sleep 2
-    printf "\nGetting job id"
+    print "Getting job id..."
     JOBID=$(get_job_id $RUNID) || { echo "no job id"; exit 1; }
-    printf " %s\n" "$JOBID"
+    printf "Job id: %s\n" "$JOBID"
 elif (( ${#JOBID} == 11 )); then  # run id was given instead
-    printf "Getting job id"
+    print "Getting job id..."
     JOBID=$(get_job_id $JOBID) || { echo "no job id"; exit 1; }
-    printf " %s\n" "$JOBID"
+    printf "Job id: %s\n" "$JOBID"
 fi
 
 ### Check job completion status ###
+spinner_start
 while (true); do
-    spinner_start
     JobResult="$(gh run view --job $JOBID --json status,conclusion)"
     E="$(echo $JobResult | jq -r .status)"
-    if [[ "$E" != "in_progress" || "$E" != "queued" || "$E" != "" ]]; then
+    if [[ "$E" == "in_progress" || "$E" == "queued" || "$E" == "" ]]; then
+        continue
+    else
         printf "\n%s\n" "job $E"
         termux-notification -c "$E" -t "Job $JOBID"
         spinner_stop
