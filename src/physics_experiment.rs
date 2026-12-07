@@ -576,7 +576,7 @@ mod backend {
     use super::*;
     use avian3d::{
         prelude::{Collider, PhysicsPlugins, Restitution, RigidBody},
-        schedule::{PhysicsSchedule, PhysicsStepSystems},
+        schedule::{Physics, PhysicsSchedule, PhysicsStepSystems},
     };
 
     pub(super) fn install(app: &mut App) {
@@ -596,7 +596,7 @@ mod backend {
 
     fn finish_avian_physics_step(
         mut metrics: ResMut<PhysicsRuntimeMetrics>,
-        physics_time: Res<Time>,
+        physics_time: Res<Time<Physics>>,
     ) {
         metrics.finish_step(Some(physics_time.delta_secs_f64()));
     }
@@ -754,9 +754,10 @@ mod backend {
     fn finish_rapier_physics_step(
         mut metrics: ResMut<PhysicsRuntimeMetrics>,
         real_time: Res<Time<Real>>,
+        physics_time: Res<Time>,
         timestep: Res<TimestepMode>,
     ) {
-        let frame_delta = real_time.delta_secs_f64();
+        let frame_delta = physics_time.delta_secs_f64();
         let simulated_delta = match *timestep {
             TimestepMode::Variable {
                 max_dt, time_scale, ..
@@ -896,6 +897,38 @@ mod backend {
 #[cfg(all(test, any(feature = "physics-avian", feature = "physics-rapier")))]
 mod tests {
     use super::*;
+
+
+    #[test]
+    fn telemetry_reports_simulation_rate_and_average_step_cost() {
+        let mut metrics = PhysicsRuntimeMetrics {
+            window_elapsed: 0.9,
+            window_step_count: 60,
+            window_simulated_seconds: 0.75,
+            window_step_wall_seconds: 0.03,
+            ..default()
+        };
+
+        metrics.update_window(0.1);
+
+        assert!((metrics.physics_steps_per_second - 60.0).abs() < 0.001);
+        assert!((metrics.simulated_time_ratio.unwrap() - 0.75).abs() < 0.001);
+        assert!((metrics.average_step_ms - 0.5).abs() < 0.001);
+    }
+
+    #[test]
+    fn telemetry_marks_interpolated_simulation_rate_as_unknown() {
+        let mut metrics = PhysicsRuntimeMetrics {
+            window_elapsed: 1.0,
+            window_step_count: 60,
+            window_simulation_time_unknown: true,
+            ..default()
+        };
+
+        metrics.update_window(0.0);
+
+        assert_eq!(metrics.simulated_time_ratio, None);
+    }
 
     #[test]
     fn random_spawn_sequence_is_repeatable_and_stays_within_course_bounds() {
