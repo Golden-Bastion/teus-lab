@@ -7,14 +7,8 @@ use bevy::prelude::*;
 
 #[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
 use bevy::{
-    input::{
-        keyboard::KeyCode,
-        mouse::{MouseScrollUnit, MouseWheel},
-        touch::{TouchInput, TouchPhase},
-        InputSystems,
-    },
-    picking::hover::HoverMap,
-    ui::UiGlobalTransform,
+    input::{keyboard::KeyCode, InputSystems},
+    ui::{Pressed, UiSystems},
 };
 
 #[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
@@ -30,10 +24,7 @@ use bevy::time::Real;
 use bevy::time::Fixed;
 
 #[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
-use std::{
-    collections::{HashMap, VecDeque},
-    time::Instant,
-};
+use std::{collections::VecDeque, time::Instant};
 
 #[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
 use bevy::core_pipeline::tonemapping::Tonemapping;
@@ -68,13 +59,13 @@ impl Plugin for PhysicsExperimentPlugin {
                 PreUpdate,
                 update_character_control_input
                     .after(InputSystems)
+                    .after(UiSystems::Focus)
                     .run_if(in_state(LabScreen::Physics)),
             )
             .add_systems(
                 Update,
                 (
                     update_spawned_object_count,
-                    update_physics_controls_scroll,
                     update_character_movement_status,
                 )
                     .run_if(in_state(LabScreen::Physics)),
@@ -83,19 +74,11 @@ impl Plugin for PhysicsExperimentPlugin {
 }
 
 #[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
-#[derive(Component)]
-struct PhysicsControlsPanel;
-
-#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
-#[derive(Component, Default)]
-struct PhysicsScrollStart(Vec2);
-
-#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
 #[derive(Resource, Default)]
 struct CharacterControlInput {
     direction: Vec2,
     jump_requested: bool,
-    active_touches: HashMap<u64, Vec2>,
+    jump_button_pressed: bool,
 }
 
 #[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
@@ -162,26 +145,6 @@ fn character_direction_from_keys(up: bool, down: bool, left: bool, right: bool) 
 struct PhysicsTouchDrag {
     pointer_id: Option<u64>,
     last_position: Vec2,
-}
-
-#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
-fn physics_max_scroll_offset(node: &ComputedNode) -> Vec2 {
-    ((node.content_size - node.size).max(Vec2::ZERO)) * node.inverse_scale_factor
-}
-
-#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
-fn physics_scroll_after_delta(current: Vec2, delta: Vec2, max_offset: Vec2) -> Vec2 {
-    (current - delta).clamp(Vec2::ZERO, max_offset.max(Vec2::ZERO))
-}
-
-#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
-fn physics_touch_scroll_position(
-    current: Vec2,
-    distance: Vec2,
-    inverse_scale_factor: f32,
-    max_offset: Vec2,
-) -> Vec2 {
-    physics_scroll_after_delta(current, distance * inverse_scale_factor, max_offset)
 }
 
 #[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
@@ -598,160 +561,108 @@ fn setup_course(
 
 #[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
 fn setup_physics_controls(mut commands: Commands) {
-    commands
-        .spawn((
-            Node {
-                position_type: PositionType::Absolute,
-                left: Val::Px(16.0),
-                top: Val::Px(104.0),
-                width: Val::Px(248.0),
-                height: Val::Percent(40.0),
-                max_height: Val::Percent(40.0),
-                flex_direction: FlexDirection::Column,
-                row_gap: Val::Px(8.0),
-                padding: UiRect::all(Val::Px(10.0)),
-                overflow: Overflow::scroll_y(),
+    let panel_entity = crate::diagnostics::spawn_panel(&mut commands, true);
+    commands.entity(panel_entity).with_children(|panel| {
+        panel.spawn((
+            Text::new("RANDOM TEST BODIES"),
+            TextFont {
+                font_size: FontSize::Vh(1.5),
                 ..default()
             },
-            ScrollPosition::default(),
-            PhysicsControlsPanel,
-            PhysicsScrollStart::default(),
-            BackgroundColor(Color::srgba(0.025, 0.03, 0.04, 0.9)),
-            LabUiEntity,
-        ))
-        .observe(
-            |drag_start: On<PointerDragStart>,
-             mut panel: Query<
-                (&ComputedNode, &mut PhysicsScrollStart),
-                With<PhysicsControlsPanel>,
-            >| {
-                if drag_start.pointer.id.is_touch() {
-                    return;
-                }
-                let Ok((computed, mut start)) = panel.single_mut() else {
-                    return;
-                };
-                start.0 = computed.scroll_position * computed.inverse_scale_factor;
+            TextColor(Color::srgb(0.76, 0.79, 0.82)),
+            Pickable::IGNORE,
+        ));
+        panel.spawn((
+            Text::new(format!("Spawned bodies: 0/{MAX_SPAWNED_OBJECTS}")),
+            TextFont {
+                font_size: FontSize::Vh(1.5),
+                ..default()
             },
-        )
-        .observe(
-            |drag: On<PointerDrag>,
-             mut panel: Query<
-                (&mut ScrollPosition, &PhysicsScrollStart, &ComputedNode),
-                With<PhysicsControlsPanel>,
-            >| {
-                if drag.pointer.id.is_touch() {
-                    return;
-                }
-                let Ok((mut position, start, computed)) = panel.single_mut() else {
-                    return;
-                };
-                position.0 = physics_scroll_after_delta(
-                    start.0,
-                    drag.distance * computed.inverse_scale_factor,
-                    physics_max_scroll_offset(computed),
-                );
+            TextColor(Color::srgb(0.9, 0.9, 0.88)),
+            SpawnedObjectCountText,
+            Pickable::IGNORE,
+        ));
+        panel.spawn((
+            Button,
+            Hovered::default(),
+            Node {
+                width: Val::Percent(100.0),
+                min_height: Val::Px(44.0),
+                justify_content: JustifyContent::Center,
+                align_items: AlignItems::Center,
+                padding: UiRect::all(Val::Px(8.0)),
+                ..default()
             },
-        )
-        .with_children(|panel| {
-            panel.spawn((
-                Text::new("RANDOM TEST BODIES"),
-                TextFont {
-                    font_size: FontSize::Vh(1.3),
-                    ..default()
+            BackgroundColor(Color::srgb(0.12, 0.14, 0.17)),
+            observe(
+                |_activate: On<Activate>,
+                 mut commands: Commands,
+                 mut meshes: ResMut<Assets<Mesh>>,
+                 mut materials: ResMut<Assets<StandardMaterial>>,
+                 mut random: ResMut<PhysicsSpawnRandom>,
+                 objects: Query<Entity, With<SpawnedPhysicsObject>>| {
+                    if objects.iter().count() >= MAX_SPAWNED_OBJECTS {
+                        return;
+                    }
+
+                    let spec = random.next_spawn_spec();
+                    let mesh = spec.shape.mesh(&mut meshes);
+                    let material = materials.add(StandardMaterial {
+                        base_color: spec.color,
+                        perceptual_roughness: 0.62,
+                        ..default()
+                    });
+                    backend::spawn_dynamic_body(&mut commands, mesh, material, spec);
                 },
-                TextColor(Color::srgb(0.76, 0.79, 0.82)),
-            ));
-            panel.spawn((
-                Text::new(format!("Spawned bodies: 0/{MAX_SPAWNED_OBJECTS}")),
+            ),
+        ))
+        .with_children(|button| {
+            button.spawn((
+                Text::new("Add random body"),
                 TextFont {
-                    font_size: FontSize::Vh(1.4),
+                    font_size: FontSize::Vh(1.6),
                     ..default()
                 },
                 TextColor(Color::srgb(0.9, 0.9, 0.88)),
-                SpawnedObjectCountText,
+                Pickable::IGNORE,
             ));
-            panel
-                .spawn((
-                    Button,
-                    Hovered::default(),
-                    Node {
-                        width: Val::Percent(100.0),
-                        min_height: Val::Px(44.0),
-                        justify_content: JustifyContent::Center,
-                        align_items: AlignItems::Center,
-                        padding: UiRect::all(Val::Px(8.0)),
-                        ..default()
-                    },
-                    BackgroundColor(Color::srgb(0.12, 0.14, 0.17)),
-                    observe(
-                        |_activate: On<Activate>,
-                         mut commands: Commands,
-                         mut meshes: ResMut<Assets<Mesh>>,
-                         mut materials: ResMut<Assets<StandardMaterial>>,
-                         mut random: ResMut<PhysicsSpawnRandom>,
-                         objects: Query<Entity, With<SpawnedPhysicsObject>>| {
-                            if objects.iter().count() >= MAX_SPAWNED_OBJECTS {
-                                return;
-                            }
-
-                            let spec = random.next_spawn_spec();
-                            let mesh = spec.shape.mesh(&mut meshes);
-                            let material = materials.add(StandardMaterial {
-                                base_color: spec.color,
-                                perceptual_roughness: 0.62,
-                                ..default()
-                            });
-                            backend::spawn_dynamic_body(&mut commands, mesh, material, spec);
-                        },
-                    ),
-                ))
-                .with_children(|button| {
-                    button.spawn((
-                        Text::new("Add random body"),
-                        TextFont {
-                            font_size: FontSize::Vh(1.5),
-                            ..default()
-                        },
-                        TextColor(Color::srgb(0.9, 0.9, 0.88)),
-                    ));
-                });
-            panel
-                .spawn((
-                    Button,
-                    Hovered::default(),
-                    Node {
-                        width: Val::Percent(100.0),
-                        min_height: Val::Px(44.0),
-                        justify_content: JustifyContent::Center,
-                        align_items: AlignItems::Center,
-                        padding: UiRect::all(Val::Px(8.0)),
-                        ..default()
-                    },
-                    BackgroundColor(Color::srgb(0.12, 0.14, 0.17)),
-                    observe(
-                        |_activate: On<Activate>,
-                         mut commands: Commands,
-                         mut random: ResMut<PhysicsSpawnRandom>,
-                         objects: Query<Entity, With<SpawnedPhysicsObject>>| {
-                            let entities = objects.iter().collect::<Vec<_>>();
-                            if let Some(index) = random.choose_index(entities.len()) {
-                                commands.entity(entities[index]).despawn();
-                            }
-                        },
-                    ),
-                ))
-                .with_children(|button| {
-                    button.spawn((
-                        Text::new("Remove random body"),
-                        TextFont {
-                            font_size: FontSize::Vh(1.5),
-                            ..default()
-                        },
-                        TextColor(Color::srgb(0.9, 0.9, 0.88)),
-                    ));
-                });
         });
+        panel.spawn((
+            Button,
+            Hovered::default(),
+            Node {
+                width: Val::Percent(100.0),
+                min_height: Val::Px(44.0),
+                justify_content: JustifyContent::Center,
+                align_items: AlignItems::Center,
+                padding: UiRect::all(Val::Px(8.0)),
+                ..default()
+            },
+            BackgroundColor(Color::srgb(0.12, 0.14, 0.17)),
+            observe(
+                |_activate: On<Activate>,
+                 mut commands: Commands,
+                 mut random: ResMut<PhysicsSpawnRandom>,
+                 objects: Query<Entity, With<SpawnedPhysicsObject>>| {
+                    let entities = objects.iter().collect::<Vec<_>>();
+                    if let Some(index) = random.choose_index(entities.len()) {
+                        commands.entity(entities[index]).despawn();
+                    }
+                },
+            ),
+        ))
+        .with_children(|button| {
+            button.spawn((
+                Text::new("Remove random body"),
+                TextFont {
+                    font_size: FontSize::Vh(1.6),
+                    ..default()
+                },
+                TextColor(Color::srgb(0.9, 0.9, 0.88)),
+                Pickable::IGNORE,
+            ));
+        });
+    });
 }
 
 #[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
@@ -796,6 +707,8 @@ fn setup_character_controls(mut commands: Commands, mut input: ResMut<CharacterC
             for (action, label, left, top) in buttons {
                 controls
                     .spawn((
+                        Button,
+                        Hovered::default(),
                         CharacterTouchButton(action),
                         Node {
                             position_type: PositionType::Absolute,
@@ -817,6 +730,7 @@ fn setup_character_controls(mut commands: Commands, mut input: ResMut<CharacterC
                                 ..default()
                             },
                             TextColor(Color::WHITE),
+                            Pickable::IGNORE,
                         ));
                     });
             }
@@ -824,6 +738,8 @@ fn setup_character_controls(mut commands: Commands, mut input: ResMut<CharacterC
 
     commands
         .spawn((
+            Button,
+            Hovered::default(),
             CharacterTouchButton(CharacterTouchAction::Jump),
             Node {
                 position_type: PositionType::Absolute,
@@ -846,6 +762,7 @@ fn setup_character_controls(mut commands: Commands, mut input: ResMut<CharacterC
                     ..default()
                 },
                 TextColor(Color::WHITE),
+                Pickable::IGNORE,
             ));
         });
 
@@ -886,64 +803,36 @@ fn setup_character_controls(mut commands: Commands, mut input: ResMut<CharacterC
 #[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
 fn update_character_control_input(
     keyboard: Res<ButtonInput<KeyCode>>,
-    mut touch_inputs: MessageReader<TouchInput>,
-    buttons: Query<(&ComputedNode, &UiGlobalTransform, &CharacterTouchButton)>,
+    buttons: Query<(&CharacterTouchButton, Has<Pressed>)>,
     mut input: ResMut<CharacterControlInput>,
 ) {
-    let mut jump_requested = keyboard.just_pressed(KeyCode::Space);
-
-    for touch in touch_inputs.read() {
-        match touch.phase {
-            TouchPhase::Started => {
-                let on_control = buttons
-                    .iter()
-                    .any(|(node, transform, _)| node.contains_point(*transform, touch.position));
-                if on_control {
-                    input.active_touches.insert(touch.id, touch.position);
-                    if buttons.iter().any(|(node, transform, button)| {
-                        matches!(button.0, CharacterTouchAction::Jump)
-                            && node.contains_point(*transform, touch.position)
-                    }) {
-                        jump_requested = true;
-                    }
-                }
-            }
-            TouchPhase::Moved => {
-                if input.active_touches.contains_key(&touch.id) {
-                    input.active_touches.insert(touch.id, touch.position);
-                }
-            }
-            TouchPhase::Ended | TouchPhase::Canceled => {
-                input.active_touches.remove(&touch.id);
-            }
-        }
-    }
-
     let mut direction = character_direction_from_keys(
         keyboard.any_pressed([KeyCode::KeyW, KeyCode::ArrowUp]),
         keyboard.any_pressed([KeyCode::KeyS, KeyCode::ArrowDown]),
         keyboard.any_pressed([KeyCode::KeyA, KeyCode::ArrowLeft]),
         keyboard.any_pressed([KeyCode::KeyD, KeyCode::ArrowRight]),
     );
+    let mut jump_button_pressed = false;
 
-    for position in input.active_touches.values() {
-        for (node, transform, button) in &buttons {
-            if !node.contains_point(*transform, *position) {
-                continue;
-            }
+    for (button, pressed) in &buttons {
+        if !pressed {
+            continue;
+        }
 
-            direction += match button.0 {
-                CharacterTouchAction::Forward => Vec2::Y,
-                CharacterTouchAction::Backward => Vec2::NEG_Y,
-                CharacterTouchAction::Left => Vec2::NEG_X,
-                CharacterTouchAction::Right => Vec2::X,
-                CharacterTouchAction::Jump => Vec2::ZERO,
-            };
+        match button.0 {
+            CharacterTouchAction::Forward => direction += Vec2::Y,
+            CharacterTouchAction::Backward => direction += Vec2::NEG_Y,
+            CharacterTouchAction::Left => direction += Vec2::NEG_X,
+            CharacterTouchAction::Right => direction += Vec2::X,
+            CharacterTouchAction::Jump => jump_button_pressed = true,
         }
     }
 
+    let jump_just_pressed =
+        keyboard.just_pressed(KeyCode::Space) || (jump_button_pressed && !input.jump_button_pressed);
+    input.jump_button_pressed = jump_button_pressed;
     input.direction = direction.clamp_length_max(1.0);
-    input.jump_requested |= jump_requested;
+    input.jump_requested |= jump_just_pressed;
 }
 
 #[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
@@ -972,71 +861,6 @@ fn update_character_movement_status(
     for mut label in &mut labels {
         if label.0 != content {
             label.0.clone_from(&content);
-        }
-    }
-}
-
-#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
-fn update_physics_controls_scroll(
-    mut mouse_wheel: MessageReader<MouseWheel>,
-    mut touch_inputs: MessageReader<TouchInput>,
-    hover_map: Res<HoverMap>,
-    mut touch_drag: Local<PhysicsTouchDrag>,
-    mut panels: Query<
-        (&mut ScrollPosition, &ComputedNode, &UiGlobalTransform),
-        With<PhysicsControlsPanel>,
-    >,
-) {
-    for touch in touch_inputs.read() {
-        match touch.phase {
-            TouchPhase::Started if touch_drag.pointer_id.is_none() => {
-                let Ok((_, computed, transform)) = panels.single() else {
-                    continue;
-                };
-
-                if computed.contains_point(*transform, touch.position) {
-                    touch_drag.pointer_id = Some(touch.id);
-                    touch_drag.last_position = touch.position;
-                }
-            }
-            TouchPhase::Moved if touch_drag.pointer_id == Some(touch.id) => {
-                let distance = touch.position - touch_drag.last_position;
-                let Ok((mut position, computed, _)) = panels.single_mut() else {
-                    touch_drag.pointer_id = None;
-                    continue;
-                };
-
-                position.0 = physics_touch_scroll_position(
-                    position.0,
-                    distance,
-                    computed.inverse_scale_factor,
-                    physics_max_scroll_offset(computed),
-                );
-                touch_drag.last_position = touch.position;
-            }
-            TouchPhase::Ended | TouchPhase::Canceled if touch_drag.pointer_id == Some(touch.id) => {
-                touch_drag.pointer_id = None;
-            }
-            _ => {}
-        }
-    }
-
-    for wheel in mouse_wheel.read() {
-        let delta = match wheel.unit {
-            MouseScrollUnit::Line => wheel.y * 20.0,
-            MouseScrollUnit::Pixel => wheel.y,
-        };
-
-        for pointer_map in hover_map.values() {
-            for entity in pointer_map.keys() {
-                if let Ok((mut position, computed, _)) = panels.get_mut(*entity) {
-                    position.0 = physics_scroll_after_delta(
-                        position.0,
-                        Vec2::new(0.0, delta),
-                        physics_max_scroll_offset(computed),
-                    );
-                }
-            }
         }
     }
 }

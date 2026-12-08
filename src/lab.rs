@@ -213,7 +213,9 @@ fn restart_experiment(active: Res<ActiveExperiment>, mut next: ResMut<NextState<
 }
 
 fn setup_navigation(mut commands: Commands, screen: Res<State<LabScreen>>) {
-    crate::diagnostics::spawn_panel(&mut commands, *screen.get() == LabScreen::Physics);
+    if *screen.get() != LabScreen::Physics {
+        crate::diagnostics::spawn_panel(&mut commands, false);
+    }
     commands
         .spawn((
             Node {

@@ -103,7 +103,7 @@ fn extract_graphics_adapter(adapter: Res<RenderAdapterInfo>, mut main_world: Res
     });
 }
 
-pub(crate) fn spawn_panel(commands: &mut Commands, include_physics: bool) {
+pub(crate) fn spawn_panel(commands: &mut Commands, include_physics: bool) -> Entity {
     commands
         .spawn((
             Node {
@@ -121,15 +121,17 @@ pub(crate) fn spawn_panel(commands: &mut Commands, include_physics: bool) {
                 },
                 width: Val::Px(340.0),
                 max_height: if include_physics {
-                    Val::Percent(58.0)
+                    Val::Percent(76.0)
                 } else {
                     Val::Percent(45.0)
                 },
                 height: if include_physics {
-                    Val::Percent(52.0)
+                    Val::Percent(68.0)
                 } else {
                     Val::Percent(45.0)
                 },
+                flex_direction: FlexDirection::Column,
+                row_gap: Val::Px(10.0),
                 overflow: Overflow::scroll_y(),
                 padding: UiRect::all(Val::Px(10.0)),
                 ..default()
@@ -179,7 +181,7 @@ pub(crate) fn spawn_panel(commands: &mut Commands, include_physics: bool) {
             panel.spawn((
                 Text::new("DEVICE  Detecting device…\nGRAPHICS  Initializing renderer…"),
                 TextFont {
-                    font_size: FontSize::Vh(1.2),
+                    font_size: FontSize::Vh(1.4),
                     ..default()
                 },
                 TextColor(Color::srgb(0.72, 0.75, 0.78)),
@@ -190,7 +192,7 @@ pub(crate) fn spawn_panel(commands: &mut Commands, include_physics: bool) {
                 panel.spawn((
                     Text::new("Collecting physics telemetry…"),
                     TextFont {
-                        font_size: FontSize::Vh(1.2),
+                        font_size: FontSize::Vh(1.4),
                         ..default()
                     },
                     TextColor(Color::srgb(0.76, 0.79, 0.82)),
@@ -198,7 +200,8 @@ pub(crate) fn spawn_panel(commands: &mut Commands, include_physics: bool) {
                     PhysicsTelemetryText,
                 ));
             }
-        });
+        })
+        .id()
 }
 
 fn update_diagnostics_scroll(
