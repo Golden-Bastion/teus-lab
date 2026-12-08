@@ -152,7 +152,7 @@ fn setup_home(mut commands: Commands, last: Res<LastExperiment>) {
                 TextColor(Color::srgb(0.55, 0.58, 0.61)),
             ));
         });
-    crate::diagnostics::spawn_panel(&mut commands);
+    crate::diagnostics::spawn_panel(&mut commands, false);
 }
 
 fn spawn_choice(parent: &mut ChildSpawnerCommands, label: &str, screen: LabScreen) {
@@ -213,7 +213,7 @@ fn restart_experiment(active: Res<ActiveExperiment>, mut next: ResMut<NextState<
 }
 
 fn setup_navigation(mut commands: Commands, screen: Res<State<LabScreen>>) {
-    crate::diagnostics::spawn_panel(&mut commands);
+    crate::diagnostics::spawn_panel(&mut commands, *screen.get() == LabScreen::Physics);
     commands
         .spawn((
             Node {
@@ -221,7 +221,7 @@ fn setup_navigation(mut commands: Commands, screen: Res<State<LabScreen>>) {
                 left: Val::Px(16.0),
                 top: Val::Px(16.0),
                 flex_direction: FlexDirection::Column,
-                row_gap: Val::Px(8.0),
+                row_gap: Val::Px(6.0),
                 ..default()
             },
             LabUiEntity,
@@ -231,11 +231,11 @@ fn setup_navigation(mut commands: Commands, screen: Res<State<LabScreen>>) {
                 Button,
                 Hovered::default(),
                 Node {
-                    min_width: Val::Px(150.0),
-                    min_height: Val::Px(48.0),
+                    min_width: Val::Px(136.0),
+                    min_height: Val::Px(34.0),
                     justify_content: JustifyContent::Center,
                     align_items: AlignItems::Center,
-                    padding: UiRect::all(Val::Px(10.0)),
+                    padding: UiRect::all(Val::Px(6.0)),
                     ..default()
                 },
                 BackgroundColor(Color::srgb(0.12, 0.14, 0.17)),
@@ -249,7 +249,7 @@ fn setup_navigation(mut commands: Commands, screen: Res<State<LabScreen>>) {
                 button.spawn((
                     Text::new("Return to lab"),
                     TextFont {
-                        font_size: FontSize::Px(17.0),
+                        font_size: FontSize::Px(14.0),
                         ..default()
                     },
                     TextColor(Color::srgb(0.9, 0.9, 0.88)),
@@ -259,11 +259,11 @@ fn setup_navigation(mut commands: Commands, screen: Res<State<LabScreen>>) {
                 Button,
                 Hovered::default(),
                 Node {
-                    min_width: Val::Px(150.0),
-                    min_height: Val::Px(48.0),
+                    min_width: Val::Px(136.0),
+                    min_height: Val::Px(34.0),
                     justify_content: JustifyContent::Center,
                     align_items: AlignItems::Center,
-                    padding: UiRect::all(Val::Px(10.0)),
+                    padding: UiRect::all(Val::Px(6.0)),
                     ..default()
                 },
                 BackgroundColor(Color::srgb(0.12, 0.14, 0.17)),
@@ -277,7 +277,7 @@ fn setup_navigation(mut commands: Commands, screen: Res<State<LabScreen>>) {
                 button.spawn((
                     Text::new("Restart experiment"),
                     TextFont {
-                        font_size: FontSize::Px(17.0),
+                        font_size: FontSize::Px(14.0),
                         ..default()
                     },
                     TextColor(Color::srgb(0.9, 0.9, 0.88)),

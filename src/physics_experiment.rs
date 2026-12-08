@@ -39,7 +39,10 @@ use std::{
 use bevy::core_pipeline::tonemapping::Tonemapping;
 
 #[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
-use crate::lab::{ExperimentEntity, LabScreen, LabUiEntity};
+use crate::{
+    diagnostics::PhysicsTelemetryText,
+    lab::{ExperimentEntity, LabScreen, LabUiEntity},
+};
 
 pub(crate) struct PhysicsExperimentPlugin;
 
@@ -187,10 +190,6 @@ const MOTION_PROBE_RADIUS: f32 = 0.35;
 #[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
 #[derive(Component)]
 struct PhysicsMotionProbe;
-
-#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
-#[derive(Component)]
-struct PhysicsTelemetryText;
 
 #[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
 #[derive(Resource, Default)]
@@ -604,7 +603,7 @@ fn setup_physics_controls(mut commands: Commands) {
             Node {
                 position_type: PositionType::Absolute,
                 left: Val::Px(16.0),
-                top: Val::Px(132.0),
+                top: Val::Px(104.0),
                 width: Val::Px(248.0),
                 height: Val::Percent(40.0),
                 max_height: Val::Percent(40.0),
@@ -752,15 +751,6 @@ fn setup_physics_controls(mut commands: Commands) {
                         TextColor(Color::srgb(0.9, 0.9, 0.88)),
                     ));
                 });
-            panel.spawn((
-                Text::new("Collecting physics telemetry…"),
-                TextFont {
-                    font_size: FontSize::Vh(1.3),
-                    ..default()
-                },
-                TextColor(Color::srgb(0.76, 0.79, 0.82)),
-                PhysicsTelemetryText,
-            ));
         });
 }
 

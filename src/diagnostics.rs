@@ -31,6 +31,9 @@ struct DevicePlatform(String);
 struct DiagnosticsText;
 
 #[derive(Component)]
+pub(crate) struct PhysicsTelemetryText;
+
+#[derive(Component)]
 struct DiagnosticsScrollPanel;
 
 #[derive(Component, Default)]
@@ -100,16 +103,33 @@ fn extract_graphics_adapter(adapter: Res<RenderAdapterInfo>, mut main_world: Res
     });
 }
 
-pub(crate) fn spawn_panel(commands: &mut Commands) {
+pub(crate) fn spawn_panel(commands: &mut Commands, include_physics: bool) {
     commands
         .spawn((
             Node {
                 position_type: PositionType::Absolute,
                 right: Val::Px(12.0),
-                bottom: Val::Px(12.0),
+                top: if include_physics {
+                    Val::Px(12.0)
+                } else {
+                    Val::Auto
+                },
+                bottom: if include_physics {
+                    Val::Auto
+                } else {
+                    Val::Px(12.0)
+                },
                 width: Val::Px(340.0),
-                max_height: Val::Percent(45.0),
-                height: Val::Percent(45.0),
+                max_height: if include_physics {
+                    Val::Percent(58.0)
+                } else {
+                    Val::Percent(45.0)
+                },
+                height: if include_physics {
+                    Val::Percent(52.0)
+                } else {
+                    Val::Percent(45.0)
+                },
                 overflow: Overflow::scroll_y(),
                 padding: UiRect::all(Val::Px(10.0)),
                 ..default()
@@ -159,13 +179,25 @@ pub(crate) fn spawn_panel(commands: &mut Commands) {
             panel.spawn((
                 Text::new("DEVICE  Detecting device…\nGRAPHICS  Initializing renderer…"),
                 TextFont {
-                    font_size: FontSize::Px(12.0),
+                    font_size: FontSize::Vh(1.2),
                     ..default()
                 },
                 TextColor(Color::srgb(0.72, 0.75, 0.78)),
                 Pickable::IGNORE,
                 DiagnosticsText,
             ));
+            if include_physics {
+                panel.spawn((
+                    Text::new("Collecting physics telemetry…"),
+                    TextFont {
+                        font_size: FontSize::Vh(1.2),
+                        ..default()
+                    },
+                    TextColor(Color::srgb(0.76, 0.79, 0.82)),
+                    Pickable::IGNORE,
+                    PhysicsTelemetryText,
+                ));
+            }
         });
 }
 
