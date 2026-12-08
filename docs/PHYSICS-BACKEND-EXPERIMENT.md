@@ -21,7 +21,7 @@ The same visible course and collider placements are used for both backends:
 - A vertical wall.
 - Dynamic sphere, capsule, and box bodies dropped onto the course.
 
-The backend-specific collider dimensions are translated to the same world-space dimensions. Both plugins use their default simulation settings, with optional parallel execution disabled in both builds to keep the initial comparison single-threaded. Do not tune one backend independently to make it look better.
+The backend-specific collider dimensions are translated to the same world-space dimensions. Avian keeps its existing fixed-step schedule; Rapier is explicitly configured for 60 Hz interpolated stepping. Optional parallel execution is disabled in both builds to keep the comparison single-threaded. Record the timestep policy alongside measurements; do not tune either backend independently during a comparison.
 
 ## Randomized load controls
 
@@ -34,9 +34,9 @@ For a side-by-side load check, start each backend from a fresh experiment, add t
 The physics panel reports:
 
 - Rolling average FPS and frame time (last 60 rendered frames).
-- Physics updates per real-time second.
+- Executed physics steps per real-time second (Rapier's count includes substeps and excludes render frames on which no physics step ran).
 - Simulation rate: physics time advanced divided by real wall-clock time. A value below 1.0x means the physics simulation is advancing more slowly than wall time.
-- Average measured wall-clock cost of a physics step.
+- Average measured wall-clock cost per executed physics step.
 - A separate, non-interpolated sphere probe's height and observed vertical speed, plus elapsed real time at first floor contact.
 
 The step-cost measurement brackets Avian's internal PhysicsSchedule and Rapier's PhysicsSet::StepSimulation. These are the respective core simulation phases; surrounding backend synchronization/writeback overhead is not included identically, so interpret this value as an indicative engine-step cost, not a perfect full-plugin benchmark. The probe's speed is estimated from rendered-frame transform samples over a short rolling window, and contact time is therefore approximate to one frame.
