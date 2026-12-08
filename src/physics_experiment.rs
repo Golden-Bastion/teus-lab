@@ -546,6 +546,16 @@ fn setup_course(
         MeshMaterial3d(obstacle_material.clone()),
         Transform::from_xyz(2.8, 0.25, -1.5),
     ));
+    let steep_ramp_transform = Transform::from_xyz(5.0, 0.87, -1.5)
+        .with_rotation(Quat::from_rotation_z(40.0_f32.to_radians()));
+    commands.spawn((
+        ExperimentEntity,
+        Name::new("Physics course steep ramp"),
+        Mesh3d(meshes.add(Cuboid::new(3.0, 0.25, 2.0))),
+        MeshMaterial3d(obstacle_material.clone()),
+        steep_ramp_transform,
+    ));
+
     commands.spawn((
         ExperimentEntity,
         Name::new("Physics course wall"),
@@ -1238,6 +1248,14 @@ mod backend {
         ));
         commands.spawn((
             ExperimentEntity,
+            Name::new("Physics steep-ramp collider"),
+            RigidBody::Static,
+            Collider::cuboid(3.0, 0.25, 2.0),
+            Transform::from_xyz(5.0, 0.87, -1.5)
+                .with_rotation(Quat::from_rotation_z(40.0_f32.to_radians())),
+        ));
+        commands.spawn((
+            ExperimentEntity,
             Name::new("Physics low-step collider"),
             RigidBody::Static,
             Collider::cuboid(0.6, 0.25, 1.2),
@@ -1416,6 +1434,7 @@ mod backend {
                 up: Vec3::Y,
                 offset: CharacterLength::Absolute(0.01),
                 slide: true,
+                apply_impulse_to_dynamic_bodies: false,
                 autostep: Some(CharacterAutostep {
                     max_height: CharacterLength::Absolute(0.35),
                     min_width: CharacterLength::Absolute(0.25),
@@ -1499,6 +1518,14 @@ mod backend {
             Collider::cuboid(1.5, 0.125, 1.0),
             Transform::from_xyz(-3.0, 0.32, -1.5)
                 .with_rotation(Quat::from_rotation_z(-20.0_f32.to_radians())),
+        ));
+        commands.spawn((
+            ExperimentEntity,
+            Name::new("Physics steep-ramp collider"),
+            RigidBody::Fixed,
+            Collider::cuboid(1.5, 0.125, 1.0),
+            Transform::from_xyz(5.0, 0.87, -1.5)
+                .with_rotation(Quat::from_rotation_z(40.0_f32.to_radians())),
         ));
         commands.spawn((
             ExperimentEntity,
