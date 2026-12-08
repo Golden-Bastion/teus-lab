@@ -133,7 +133,9 @@ const CHARACTER_JUMP_SPEED: f32 = 5.2;
 const CHARACTER_GRAVITY: f32 = 18.0;
 
 #[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
-const CHARACTER_GROUND_SNAP_DISTANCE: f32 = 0.16;
+const CHARACTER_GROUND_PROBE_DISTANCE: f32 = 0.16;
+#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+const CHARACTER_GROUND_OFFSET: f32 = 0.01;
 
 #[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
 const CHARACTER_MAX_SLOPE_ANGLE: f32 = 35.0_f32.to_radians();
@@ -1123,12 +1125,17 @@ mod backend {
             transform.translation.real(),
             transform.rotation,
             Dir3::NEG_Y,
-            &ShapeCastConfig::from_max_distance(CHARACTER_GROUND_SNAP_DISTANCE),
+            &ShapeCastConfig::from_max_distance(CHARACTER_GROUND_PROBE_DISTANCE),
             &SpatialQueryFilter::from_excluded_entities([entity]),
         );
         state.grounded = ground_hit.is_some_and(|hit| {
             let normal = transform.rotation * hit.normal1;
-            up.angle_between(*normal) <= CHARACTER_MAX_SLOPE_ANGLE
+            let walkable = up.angle_between(*normal) <= CHARACTER_MAX_SLOPE_ANGLE;
+            if walkable {
+                let snap_distance = (hit.distance - CHARACTER_GROUND_OFFSET).max(0.0);
+                transform.translation.y -= snap_distance;
+            }
+            walkable
         });
 
         if state.grounded && state.velocity.y < 0.0 {
@@ -1430,6 +1437,7 @@ mod backend {
             PhysicsTestCharacter,
             CharacterMovementState::default(),
             Name::new("Rapier character controller test"),
+            RigidBody::KinematicPositionBased,
             Collider::capsule_y(CHARACTER_SEGMENT_LENGTH * 0.5, CHARACTER_RADIUS),
             KinematicCharacterController {
                 up: Vec3::Y,
@@ -1444,7 +1452,7 @@ mod backend {
                 max_slope_climb_angle: CHARACTER_MAX_SLOPE_ANGLE,
                 min_slope_slide_angle: 30.0_f32.to_radians(),
                 snap_to_ground: Some(CharacterLength::Absolute(
-                    CHARACTER_GROUND_SNAP_DISTANCE,
+                    CHARACTER_GROUND_PROBE_DISTANCE,
                 )),
                 ..default()
             },
