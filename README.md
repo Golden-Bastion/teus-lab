@@ -35,7 +35,7 @@ cargo run --features physics-avian
 cargo run --features physics-rapier
 ```
 
-The shared course includes a floor, ramp, two step heights, a wall, and falling sphere, capsule, and box bodies. The default build remains renderer-only. See [the physics experiment protocol](docs/PHYSICS-BACKEND-EXPERIMENT.md).
+The shared course includes a floor, 20° and 40° ramps, two step heights, a wall, and falling sphere, capsule, and box bodies. The default build remains renderer-only. See [the physics experiment protocol](docs/PHYSICS-BACKEND-EXPERIMENT.md).
 
 The physics screen also includes a capsule character test. Use WASD or the arrow keys and Space on desktop, or the on-screen D-pad and Jump control on touch devices. Both backends use the same character dimensions, start position, movement speed, gravity, and jump strength. Rapier uses its built-in kinematic character controller; Avian uses a custom controller built on MoveAndSlide. Their available features are intentionally not identical: the Rapier test enables autostep, while the Avian test exercises custom grounding, slope handling, and sliding without a custom step-up implementation.
 
@@ -48,7 +48,7 @@ cargo run --features physics-avian
 cargo run --features physics-rapier
 ```
 
-The course includes a floor, ramp, two step heights, a wall, and falling sphere, capsule, and box bodies. On-screen controls add and remove up to 128 randomized test bodies (spheres, boxes, and capsules); the generated sequence is fixed-seed so both backend builds receive the same test objects. The physics panel is height-constrained and supports direct touch dragging, mouse dragging, and mouse-wheel scrolling so its random-body controls and telemetry remain reachable on compact displays. It reports rolling FPS/frame time, physics update rate, simulation-time advancement relative to real time, average measured physics-step cost, and a dedicated drop probe's height, vertical speed, and time to floor contact. Android touch scrolling still requires on-device verification. The default build remains renderer-only. See [the physics experiment protocol](docs/PHYSICS-BACKEND-EXPERIMENT.md) for the comparison criteria and observation checklist.
+The course includes a floor, 20° and 40° ramps, two step heights, a wall, and falling sphere, capsule, and box bodies. On-screen controls add and remove up to 128 randomized test bodies (spheres, boxes, and capsules); the generated sequence is fixed-seed so both backend builds receive the same test objects. The physics panel is height-constrained and supports direct touch dragging, mouse dragging, and mouse-wheel scrolling so its random-body controls and telemetry remain reachable on compact displays. It reports rolling FPS/frame time, physics update rate, simulation-time advancement relative to real time, average measured physics-step cost, and a dedicated drop probe's height, vertical speed, and time to floor contact. Android touch scrolling still requires on-device verification. The default build remains renderer-only. See [the physics experiment protocol](docs/PHYSICS-BACKEND-EXPERIMENT.md) for the comparison criteria and observation checklist.
 
 The controller readout reports which backend controller is active, grounded/airborne state, and character position. The physics diagnostics use viewport-relative text sizing to remain compact on mobile. Controller behavior and touch controls still require on-device verification; this experiment does not by itself select a backend for TEUS.
 
