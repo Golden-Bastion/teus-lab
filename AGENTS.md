@@ -45,6 +45,7 @@ This repository is a standalone development and experimentation environment for 
 
 ## Assets and licensing
 
-- Source code is under BUSL-1.1.
-- Copied TEUS art under `data/assets/spatial/` remains under CC BY-NC-ND 4.0 and must not be modified or redistributed as modified assets.
-- Preserve attribution and the included content-license notice.
+- TEUS Lab source code and project files are licensed under Apache License 2.0.
+- Copied TEUS creative assets under `data/assets/spatial/` retain their original CC BY-NC-ND 4.0 license; do not modify or redistribute them as modified assets.
+- Preserve the copied assets' attribution and the included `LICENSE-CONTENT` notice.
+- Do not add REUSE configuration or claim that the asset license applies to the source code.
