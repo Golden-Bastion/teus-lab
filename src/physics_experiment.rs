@@ -141,7 +141,7 @@ const CHARACTER_GRAVITY: f32 = 18.0;
 
 #[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
 const CHARACTER_GROUND_PROBE_DISTANCE: f32 = 0.16;
-#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+#[cfg(feature = "physics-avian")]
 const CHARACTER_GROUND_OFFSET: f32 = 0.01;
 
 #[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
@@ -213,6 +213,7 @@ impl PhysicsRuntimeMetrics {
         self.step_started = Some(Instant::now());
     }
 
+    #[cfg(feature = "physics-avian")]
     fn finish_step(&mut self, simulated_delta: Option<f64>) {
         self.finish_steps(1, simulated_delta);
     }
