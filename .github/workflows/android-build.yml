@@ -75,7 +75,7 @@ jobs:
         with:
           toolchain: stable
           cache: true
-          cache-shared-key: android-${{ inputs.target }}
+          cache-shared-key: android-v2-${{ inputs.target }}-${{ inputs.physics_backend }}-${{ inputs.no_shadow_maps && 'no-shadows' || 'shadows' }}
           cache-save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Build Android native library
