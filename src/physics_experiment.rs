@@ -582,86 +582,88 @@ fn setup_physics_controls(mut commands: Commands) {
             SpawnedObjectCountText,
             Pickable::IGNORE,
         ));
-        panel.spawn((
-            Button,
-            Hovered::default(),
-            Node {
-                width: Val::Percent(100.0),
-                min_height: Val::Px(44.0),
-                justify_content: JustifyContent::Center,
-                align_items: AlignItems::Center,
-                padding: UiRect::all(Val::Px(8.0)),
-                ..default()
-            },
-            BackgroundColor(Color::srgb(0.12, 0.14, 0.17)),
-            observe(
-                |_activate: On<Activate>,
-                 mut commands: Commands,
-                 mut meshes: ResMut<Assets<Mesh>>,
-                 mut materials: ResMut<Assets<StandardMaterial>>,
-                 mut random: ResMut<PhysicsSpawnRandom>,
-                 objects: Query<Entity, With<SpawnedPhysicsObject>>| {
-                    if objects.iter().count() >= MAX_SPAWNED_OBJECTS {
-                        return;
-                    }
+        panel
+            .spawn((
+                Button,
+                Hovered::default(),
+                Node {
+                    width: Val::Percent(100.0),
+                    min_height: Val::Px(44.0),
+                    justify_content: JustifyContent::Center,
+                    align_items: AlignItems::Center,
+                    padding: UiRect::all(Val::Px(8.0)),
+                    ..default()
+                },
+                BackgroundColor(Color::srgb(0.12, 0.14, 0.17)),
+                observe(
+                    |_activate: On<Activate>,
+                     mut commands: Commands,
+                     mut meshes: ResMut<Assets<Mesh>>,
+                     mut materials: ResMut<Assets<StandardMaterial>>,
+                     mut random: ResMut<PhysicsSpawnRandom>,
+                     objects: Query<Entity, With<SpawnedPhysicsObject>>| {
+                        if objects.iter().count() >= MAX_SPAWNED_OBJECTS {
+                            return;
+                        }
 
-                    let spec = random.next_spawn_spec();
-                    let mesh = spec.shape.mesh(&mut meshes);
-                    let material = materials.add(StandardMaterial {
-                        base_color: spec.color,
-                        perceptual_roughness: 0.62,
+                        let spec = random.next_spawn_spec();
+                        let mesh = spec.shape.mesh(&mut meshes);
+                        let material = materials.add(StandardMaterial {
+                            base_color: spec.color,
+                            perceptual_roughness: 0.62,
+                            ..default()
+                        });
+                        backend::spawn_dynamic_body(&mut commands, mesh, material, spec);
+                    },
+                ),
+            ))
+            .with_children(|button| {
+                button.spawn((
+                    Text::new("Add random body"),
+                    TextFont {
+                        font_size: FontSize::Vh(1.6),
                         ..default()
-                    });
-                    backend::spawn_dynamic_body(&mut commands, mesh, material, spec);
-                },
-            ),
-        ))
-        .with_children(|button| {
-            button.spawn((
-                Text::new("Add random body"),
-                TextFont {
-                    font_size: FontSize::Vh(1.6),
+                    },
+                    TextColor(Color::srgb(0.9, 0.9, 0.88)),
+                    Pickable::IGNORE,
+                ));
+            });
+        panel
+            .spawn((
+                Button,
+                Hovered::default(),
+                Node {
+                    width: Val::Percent(100.0),
+                    min_height: Val::Px(44.0),
+                    justify_content: JustifyContent::Center,
+                    align_items: AlignItems::Center,
+                    padding: UiRect::all(Val::Px(8.0)),
                     ..default()
                 },
-                TextColor(Color::srgb(0.9, 0.9, 0.88)),
-                Pickable::IGNORE,
-            ));
-        });
-        panel.spawn((
-            Button,
-            Hovered::default(),
-            Node {
-                width: Val::Percent(100.0),
-                min_height: Val::Px(44.0),
-                justify_content: JustifyContent::Center,
-                align_items: AlignItems::Center,
-                padding: UiRect::all(Val::Px(8.0)),
-                ..default()
-            },
-            BackgroundColor(Color::srgb(0.12, 0.14, 0.17)),
-            observe(
-                |_activate: On<Activate>,
-                 mut commands: Commands,
-                 mut random: ResMut<PhysicsSpawnRandom>,
-                 objects: Query<Entity, With<SpawnedPhysicsObject>>| {
-                    let entities = objects.iter().collect::<Vec<_>>();
-                    if let Some(index) = random.choose_index(entities.len()) {
-                        commands.entity(entities[index]).despawn();
-                    }
-                },
-            ),
-        ))
-        .with_children(|button| {
-            button.spawn((
-                Text::new("Remove random body"),
-                TextFont {
-                    font_size: FontSize::Vh(1.6),
-                    ..default()
-                },
-                TextColor(Color::srgb(0.9, 0.9, 0.88)),
-                Pickable::IGNORE,
-            ));
-        });
+                BackgroundColor(Color::srgb(0.12, 0.14, 0.17)),
+                observe(
+                    |_activate: On<Activate>,
+                     mut commands: Commands,
+                     mut random: ResMut<PhysicsSpawnRandom>,
+                     objects: Query<Entity, With<SpawnedPhysicsObject>>| {
+                        let entities = objects.iter().collect::<Vec<_>>();
+                        if let Some(index) = random.choose_index(entities.len()) {
+                            commands.entity(entities[index]).despawn();
+                        }
+                    },
+                ),
+            ))
+            .with_children(|button| {
+                button.spawn((
+                    Text::new("Remove random body"),
+                    TextFont {
+                        font_size: FontSize::Vh(1.6),
+                        ..default()
+                    },
+                    TextColor(Color::srgb(0.9, 0.9, 0.88)),
+                    Pickable::IGNORE,
+                ));
+            });
     });
 }
 
@@ -828,8 +830,8 @@ fn update_character_control_input(
         }
     }
 
-    let jump_just_pressed =
-        keyboard.just_pressed(KeyCode::Space) || (jump_button_pressed && !input.jump_button_pressed);
+    let jump_just_pressed = keyboard.just_pressed(KeyCode::Space)
+        || (jump_button_pressed && !input.jump_button_pressed);
     input.jump_button_pressed = jump_button_pressed;
     input.direction = direction.clamp_length_max(1.0);
     input.jump_requested |= jump_just_pressed;
