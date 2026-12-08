@@ -1213,9 +1213,9 @@ mod backend {
                 let climbing_intent = up.dot(vertical_component) > 0.0;
                 let climbing = up.dot(decomposition.vertical_tangent) > 0.0;
 
-                let projected = if !is_ground && climbing && !climbing_intent {
-                    decomposition.horizontal_tangent + decomposition.normal_part
-                } else if is_ground && slipping && !slipping_intent {
+                let reject_vertical_tangent = (!is_ground && climbing && !climbing_intent)
+                    || (is_ground && slipping && !slipping_intent);
+                let projected = if reject_vertical_tangent {
                     decomposition.horizontal_tangent + decomposition.normal_part
                 } else {
                     decomposition.horizontal_tangent
