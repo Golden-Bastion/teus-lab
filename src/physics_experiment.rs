@@ -141,13 +141,6 @@ fn character_direction_from_keys(up: bool, down: bool, left: bool, right: bool) 
 }
 
 #[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
-#[derive(Default)]
-struct PhysicsTouchDrag {
-    pointer_id: Option<u64>,
-    last_position: Vec2,
-}
-
-#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
 const MOTION_PROBE_RADIUS: f32 = 0.35;
 
 #[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
