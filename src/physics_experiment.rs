@@ -30,7 +30,10 @@ use bevy::time::Real;
 use bevy::time::Fixed;
 
 #[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
-use std::{collections::{HashMap, VecDeque}, time::Instant};
+use std::{
+    collections::{HashMap, VecDeque},
+    time::Instant,
+};
 
 #[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
 use bevy::core_pipeline::tonemapping::Tonemapping;
@@ -52,7 +55,11 @@ impl Plugin for PhysicsExperimentPlugin {
             )
             .add_systems(
                 OnEnter(LabScreen::Physics),
-                (setup_course, setup_physics_controls, setup_character_controls),
+                (
+                    setup_course,
+                    setup_physics_controls,
+                    setup_character_controls,
+                ),
             )
             .add_systems(
                 PreUpdate,
@@ -752,12 +759,8 @@ fn setup_physics_controls(mut commands: Commands) {
         });
 }
 
-
 #[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
-fn setup_character_controls(
-    mut commands: Commands,
-    mut input: ResMut<CharacterControlInput>,
-) {
+fn setup_character_controls(mut commands: Commands, mut input: ResMut<CharacterControlInput>) {
     *input = CharacterControlInput::default();
 
     commands
@@ -774,10 +777,25 @@ fn setup_character_controls(
         ))
         .with_children(|controls| {
             let buttons = [
-                (CharacterTouchAction::Forward, "W", Val::Px(60.0), Val::Px(0.0)),
+                (
+                    CharacterTouchAction::Forward,
+                    "W",
+                    Val::Px(60.0),
+                    Val::Px(0.0),
+                ),
                 (CharacterTouchAction::Left, "A", Val::Px(0.0), Val::Px(60.0)),
-                (CharacterTouchAction::Backward, "S", Val::Px(60.0), Val::Px(120.0)),
-                (CharacterTouchAction::Right, "D", Val::Px(120.0), Val::Px(60.0)),
+                (
+                    CharacterTouchAction::Backward,
+                    "S",
+                    Val::Px(60.0),
+                    Val::Px(120.0),
+                ),
+                (
+                    CharacterTouchAction::Right,
+                    "D",
+                    Val::Px(120.0),
+                    Val::Px(60.0),
+                ),
             ];
 
             for (action, label, left, top) in buttons {
@@ -882,9 +900,9 @@ fn update_character_control_input(
     for touch in touch_inputs.read() {
         match touch.phase {
             TouchPhase::Started => {
-                let on_control = buttons.iter().any(|(node, transform, _)| {
-                    node.contains_point(*transform, touch.position)
-                });
+                let on_control = buttons
+                    .iter()
+                    .any(|(node, transform, _)| node.contains_point(*transform, touch.position));
                 if on_control {
                     input.active_touches.insert(touch.id, touch.position);
                     if buttons.iter().any(|(node, transform, button)| {
@@ -942,7 +960,11 @@ fn update_character_movement_status(
         format!(
             "{}\n{} | Pos: {:.1}, {:.1}, {:.1}\nVy: {:+.1} m/s",
             backend::character_controller_label(),
-            if state.grounded { "Grounded" } else { "Airborne" },
+            if state.grounded {
+                "Grounded"
+            } else {
+                "Airborne"
+            },
             transform.translation.x,
             transform.translation.y,
             transform.translation.z,
@@ -1097,10 +1119,7 @@ mod backend {
             RigidBody::Kinematic,
             CustomPositionIntegration,
             Collider::capsule(CHARACTER_RADIUS, CHARACTER_SEGMENT_LENGTH),
-            Mesh3d(meshes.add(Capsule3d::new(
-                CHARACTER_RADIUS,
-                CHARACTER_SEGMENT_LENGTH,
-            ))),
+            Mesh3d(meshes.add(Capsule3d::new(CHARACTER_RADIUS, CHARACTER_SEGMENT_LENGTH))),
             MeshMaterial3d(material),
             Transform::from_xyz(-7.0, 0.85, -1.5),
         ));
@@ -1110,7 +1129,12 @@ mod backend {
         mut input: ResMut<CharacterControlInput>,
         time: Res<Time<Fixed>>,
         mut characters: Query<
-            (Entity, &Collider, &mut Transform, &mut CharacterMovementState),
+            (
+                Entity,
+                &Collider,
+                &mut Transform,
+                &mut CharacterMovementState,
+            ),
             With<PhysicsTestCharacter>,
         >,
         move_and_slide: MoveAndSlide,
@@ -1180,8 +1204,7 @@ mod backend {
                     decompose_hit_velocity(horizontal_component, *hit.normal, up);
                 let decomposition = decompose_hit_velocity(*hit.velocity, *hit.normal, up);
 
-                let slipping_intent =
-                    up.dot(horizontal_decomposition.vertical_tangent) < -0.001;
+                let slipping_intent = up.dot(horizontal_decomposition.vertical_tangent) < -0.001;
                 let slipping = up.dot(decomposition.vertical_tangent) < -0.001;
                 let climbing_intent = up.dot(vertical_component) > 0.0;
                 let climbing = up.dot(decomposition.vertical_tangent) > 0.0;
@@ -1222,8 +1245,7 @@ mod backend {
         let normal_part = normal * normal.dot(velocity);
         let tangent_part = velocity - normal_part;
         let horizontal_tangent_dir = normal.cross(up).normalize_or_zero();
-        let horizontal_tangent =
-            tangent_part.dot(horizontal_tangent_dir) * horizontal_tangent_dir;
+        let horizontal_tangent = tangent_part.dot(horizontal_tangent_dir) * horizontal_tangent_dir;
         let vertical_tangent = tangent_part - horizontal_tangent;
 
         VelocityDecomposition {
@@ -1351,9 +1373,10 @@ mod backend {
                 half_extents.y * 2.0,
                 half_extents.z * 2.0,
             ),
-            SpawnedShape::Capsule { radius, segment_length } => {
-                Collider::capsule(radius, segment_length)
-            }
+            SpawnedShape::Capsule {
+                radius,
+                segment_length,
+            } => Collider::capsule(radius, segment_length),
         };
         commands.spawn((
             ExperimentEntity,
@@ -1374,8 +1397,7 @@ mod backend {
     use super::*;
     use bevy_rapier3d::{
         control::{
-            CharacterAutostep, KinematicCharacterController,
-            KinematicCharacterControllerOutput,
+            CharacterAutostep, KinematicCharacterController, KinematicCharacterControllerOutput,
         },
         plugin::{PhysicsSet, TimestepMode},
         prelude::{
@@ -1453,15 +1475,10 @@ mod backend {
                 }),
                 max_slope_climb_angle: CHARACTER_MAX_SLOPE_ANGLE,
                 min_slope_slide_angle: 30.0_f32.to_radians(),
-                snap_to_ground: Some(CharacterLength::Absolute(
-                    CHARACTER_GROUND_PROBE_DISTANCE,
-                )),
+                snap_to_ground: Some(CharacterLength::Absolute(CHARACTER_GROUND_PROBE_DISTANCE)),
                 ..default()
             },
-            Mesh3d(meshes.add(Capsule3d::new(
-                CHARACTER_RADIUS,
-                CHARACTER_SEGMENT_LENGTH,
-            ))),
+            Mesh3d(meshes.add(Capsule3d::new(CHARACTER_RADIUS, CHARACTER_SEGMENT_LENGTH))),
             MeshMaterial3d(material),
             Transform::from_xyz(-7.0, 0.85, -1.5),
         ));
@@ -1484,11 +1501,8 @@ mod backend {
             return;
         };
 
-        let delta_seconds = rapier_simulated_delta(
-            &timestep,
-            physics_time.delta_secs_f64(),
-        )
-        .unwrap_or(physics_time.delta_secs_f64()) as f32;
+        let delta_seconds = rapier_simulated_delta(&timestep, physics_time.delta_secs_f64())
+            .unwrap_or(physics_time.delta_secs_f64()) as f32;
 
         state.grounded = output.is_some_and(|output| output.grounded);
         if state.grounded && state.velocity.y < 0.0 {
@@ -1621,9 +1635,10 @@ mod backend {
             SpawnedShape::Cuboid { half_extents } => {
                 Collider::cuboid(half_extents.x, half_extents.y, half_extents.z)
             }
-            SpawnedShape::Capsule { radius, segment_length } => {
-                Collider::capsule_y(capsule_half_segment_length(segment_length), radius)
-            }
+            SpawnedShape::Capsule {
+                radius,
+                segment_length,
+            } => Collider::capsule_y(capsule_half_segment_length(segment_length), radius),
         };
         commands.spawn((
             ExperimentEntity,
