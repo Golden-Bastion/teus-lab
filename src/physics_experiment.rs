@@ -24,7 +24,10 @@ use bevy::{
 };
 
 #[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
-use bevy::time::{Fixed, Real};
+use bevy::time::Real;
+
+#[cfg(feature = "physics-avian")]
+use bevy::time::Fixed;
 
 #[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
 use std::{collections::{HashMap, VecDeque}, time::Instant};
