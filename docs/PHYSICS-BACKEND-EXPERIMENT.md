@@ -19,7 +19,6 @@ The same visible course and collider placements are used for both backends:
 - A 20° ramp and a steeper 40° ramp.
 - Two step heights (0.25 m and 0.5 m).
 - A vertical wall.
-- A vertical wall.
 - Dynamic sphere, capsule, and box bodies dropped onto the course.
 
 The backend-specific collider dimensions are translated to the same world-space dimensions. Both plugins use their default simulation settings, with optional parallel execution disabled in both builds to keep the initial comparison single-threaded. Do not tune one backend independently to make it look better.
@@ -81,7 +80,7 @@ Use the same device, ABI, graphics backend, shadow setting, and observation peri
 
 ## Character-controller comparison
 
-The physics scene now includes a controllable capsule character so each backend's controller can be assessed on the same course. The avatar uses a 0.35 m radius and a 0.9 m straight capsule segment (1.6 m total height), starts at the same position, and uses the same nominal movement speed (3 m/s), jump speed (5.2 m/s), gravity (18 m/s²), and ground-snap distance (0.16 m).
+The physics scene now includes a controllable capsule character so each backend's controller can be assessed on the same course. The avatar uses a 0.35 m radius and a 0.9 m straight capsule segment (1.6 m total height), starts at the same position, and uses the same nominal movement speed (3 m/s), jump speed (5.2 m/s), gravity (18 m/s²), and ground probe range (0.16 m). Both aim to maintain a 0.01 m gap from walkable ground; Avian applies that small snap manually after its shape cast, while Rapier provides a native snap-to-ground setting.
 
 Controls:
 
