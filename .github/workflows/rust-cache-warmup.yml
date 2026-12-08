@@ -21,39 +21,6 @@ permissions:
   contents: read
 
 jobs:
-  test:
-    name: Warm Test Cache
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7.0.1
-
-      - name: Set up Rust
-        uses: actions-rust-lang/setup-rust-toolchain@v1.17.0
-        with:
-          toolchain: stable
-          cache: true
-          cache-shared-key: test
-          cache-save-if: ${{ github.ref == 'refs/heads/main' }}
-
-      - name: Install Linux graphics dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install --yes libasound2-dev libudev-dev libxkbcommon-dev libx11-dev libxi-dev libxcursor-dev libxrandr-dev libxinerama-dev libxkbcommon-x11-dev libgl1-mesa-dev
-
-      - name: Run tests with shadows
-        run: cargo test --no-fail-fast
-
-      - name: Run tests without shadows
-        run: cargo test --no-fail-fast --features no-shadow-maps
-
-      - name: Test Avian backend
-        run: cargo test --no-fail-fast --features physics-avian
-
-      - name: Test Rapier backend
-        run: cargo test --no-fail-fast --features physics-rapier
-
   clippy:
     name: Warm Clippy Cache
     runs-on: ubuntu-latest
