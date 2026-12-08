@@ -39,8 +39,8 @@ This repository is a standalone development and experimentation environment for 
 - For same-repository pull requests, a dedicated formatting job runs `cargo fmt --all`, commits any resulting tracked-file changes to the PR source branch, and pushes with `SYNC_PUSH_TOKEN` so the PR synchronization event starts a fresh CI run against the formatted commit.
 - Fork pull requests are not modified by formatting automation.
 - Formatting commits use the project owner's GitHub identity.
-- The `Rust Cache Warmup` workflow populates a shared Rust cache for Clippy on main-branch changes. It does not compile or cache test targets.
-- Android builds use ABI-specific Rust caches, a reusable NDK cache, and a Gradle dependency cache. The Android workflow provisions its pinned Gradle distribution with `setup-gradle` and caches only `~/.gradle/caches`; it saves that dependency cache only after a successful APK build on `main`. The project invokes the provisioned Gradle executable directly and does not use a Gradle Wrapper.
+- The `Rust Cache Warmup` workflow populates the versioned shared Rust dependency cache for Clippy on main-branch changes by running every supported physics configuration. PR Clippy uses the same cache key. The Rust cache intentionally retains dependency artifacts rather than the changing lab crate; Clippy must still analyze and compile the PR's crate source.
+- Android builds use Rust caches separated by ABI, physics backend, and shadow-map feature configuration, plus a reusable NDK cache and a Gradle dependency cache. The Android workflow provisions its pinned Gradle distribution with `setup-gradle` and caches only `~/.gradle/caches`; it saves that dependency cache only after a successful APK build on `main`. The project invokes the provisioned Gradle executable directly and does not use a Gradle Wrapper.
 - Keep cache keys consistent between warm-up and consumer jobs. Change the shared key when a cache layout or relevant build configuration becomes incompatible.
 
 ## Assets and licensing
