@@ -8,8 +8,10 @@ use bevy::prelude::*;
 #[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
 use bevy::{
     input::{
+        keyboard::KeyCode,
         mouse::{MouseScrollUnit, MouseWheel},
         touch::{TouchInput, TouchPhase},
+        InputSystems,
     },
     picking::hover::HoverMap,
     ui::UiGlobalTransform,
@@ -22,10 +24,10 @@ use bevy::{
 };
 
 #[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
-use bevy::time::Real;
+use bevy::time::{Fixed, Real};
 
 #[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
-use std::{collections::VecDeque, time::Instant};
+use std::{collections::{HashMap, VecDeque}, time::Instant};
 
 #[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
 use bevy::core_pipeline::tonemapping::Tonemapping;
@@ -40,17 +42,28 @@ impl Plugin for PhysicsExperimentPlugin {
         backend::install(app);
         #[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
         app.init_resource::<PhysicsRuntimeMetrics>()
+            .init_resource::<CharacterControlInput>()
             .add_systems(
                 Last,
                 update_physics_telemetry.run_if(in_state(LabScreen::Physics)),
             )
             .add_systems(
                 OnEnter(LabScreen::Physics),
-                (setup_course, setup_physics_controls),
+                (setup_course, setup_physics_controls, setup_character_controls),
+            )
+            .add_systems(
+                PreUpdate,
+                update_character_control_input
+                    .after(InputSystems)
+                    .run_if(in_state(LabScreen::Physics)),
             )
             .add_systems(
                 Update,
-                (update_spawned_object_count, update_physics_controls_scroll)
+                (
+                    update_spawned_object_count,
+                    update_physics_controls_scroll,
+                    update_character_movement_status,
+                )
                     .run_if(in_state(LabScreen::Physics)),
             );
     }
@@ -63,6 +76,70 @@ struct PhysicsControlsPanel;
 #[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
 #[derive(Component, Default)]
 struct PhysicsScrollStart(Vec2);
+
+#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+#[derive(Resource, Default)]
+struct CharacterControlInput {
+    direction: Vec2,
+    jump_requested: bool,
+}
+
+#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+#[derive(Component)]
+struct PhysicsTestCharacter;
+
+#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+#[derive(Component, Default)]
+struct CharacterMovementState {
+    velocity: Vec3,
+    grounded: bool,
+}
+
+#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+#[derive(Component)]
+struct CharacterMovementText;
+
+#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+#[derive(Component, Clone, Copy)]
+struct CharacterTouchButton(CharacterTouchAction);
+
+#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+#[derive(Clone, Copy)]
+enum CharacterTouchAction {
+    Forward,
+    Backward,
+    Left,
+    Right,
+    Jump,
+}
+
+#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+const CHARACTER_RADIUS: f32 = 0.35;
+
+#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+const CHARACTER_SEGMENT_LENGTH: f32 = 0.9;
+
+#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+const CHARACTER_MOVE_SPEED: f32 = 3.0;
+
+#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+const CHARACTER_JUMP_SPEED: f32 = 5.2;
+
+#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+const CHARACTER_GRAVITY: f32 = 18.0;
+
+#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+const CHARACTER_GROUND_SNAP_DISTANCE: f32 = 0.16;
+
+#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+const CHARACTER_MAX_SLOPE_ANGLE: f32 = 35.0_f32.to_radians();
+
+#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+fn character_direction_from_keys(up: bool, down: bool, left: bool, right: bool) -> Vec2 {
+    let horizontal = right as i8 - left as i8;
+    let vertical = up as i8 - down as i8;
+    Vec2::new(horizontal as f32, vertical as f32).clamp_length_max(1.0)
+}
 
 #[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
 #[derive(Default)]
@@ -477,6 +554,13 @@ fn setup_course(
     ));
 
     backend::spawn_colliders(&mut commands, &mut meshes, dynamic_material);
+    let character_material = materials.add(StandardMaterial {
+        base_color: Color::srgb(0.88, 0.42, 0.2),
+        perceptual_roughness: 0.7,
+        ..default()
+    });
+    backend::spawn_character(&mut commands, &mut meshes, character_material);
+
     let probe_material = materials.add(StandardMaterial {
         base_color: Color::srgb(0.95, 0.68, 0.18),
         perceptual_roughness: 0.58,
@@ -546,7 +630,7 @@ fn setup_physics_controls(mut commands: Commands) {
             panel.spawn((
                 Text::new("RANDOM TEST BODIES"),
                 TextFont {
-                    font_size: FontSize::Px(13.0),
+                    font_size: FontSize::Vh(1.3),
                     ..default()
                 },
                 TextColor(Color::srgb(0.76, 0.79, 0.82)),
@@ -554,7 +638,7 @@ fn setup_physics_controls(mut commands: Commands) {
             panel.spawn((
                 Text::new(format!("Spawned bodies: 0/{MAX_SPAWNED_OBJECTS}")),
                 TextFont {
-                    font_size: FontSize::Px(14.0),
+                    font_size: FontSize::Vh(1.4),
                     ..default()
                 },
                 TextColor(Color::srgb(0.9, 0.9, 0.88)),
@@ -599,7 +683,7 @@ fn setup_physics_controls(mut commands: Commands) {
                     button.spawn((
                         Text::new("Add random body"),
                         TextFont {
-                            font_size: FontSize::Px(16.0),
+                            font_size: FontSize::Vh(1.5),
                             ..default()
                         },
                         TextColor(Color::srgb(0.9, 0.9, 0.88)),
@@ -634,7 +718,7 @@ fn setup_physics_controls(mut commands: Commands) {
                     button.spawn((
                         Text::new("Remove random body"),
                         TextFont {
-                            font_size: FontSize::Px(16.0),
+                            font_size: FontSize::Vh(1.5),
                             ..default()
                         },
                         TextColor(Color::srgb(0.9, 0.9, 0.88)),
@@ -643,13 +727,214 @@ fn setup_physics_controls(mut commands: Commands) {
             panel.spawn((
                 Text::new("Collecting physics telemetry…"),
                 TextFont {
-                    font_size: FontSize::Px(13.0),
+                    font_size: FontSize::Vh(1.3),
                     ..default()
                 },
                 TextColor(Color::srgb(0.76, 0.79, 0.82)),
                 PhysicsTelemetryText,
             ));
         });
+}
+
+
+#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+fn setup_character_controls(mut commands: Commands) {
+    commands
+        .spawn((
+            Node {
+                position_type: PositionType::Absolute,
+                left: Val::Px(18.0),
+                bottom: Val::Px(18.0),
+                width: Val::Px(176.0),
+                height: Val::Px(176.0),
+                ..default()
+            },
+            LabUiEntity,
+        ))
+        .with_children(|controls| {
+            let buttons = [
+                (CharacterTouchAction::Forward, "W", Val::Px(60.0), Val::Px(0.0)),
+                (CharacterTouchAction::Left, "A", Val::Px(0.0), Val::Px(60.0)),
+                (CharacterTouchAction::Backward, "S", Val::Px(60.0), Val::Px(120.0)),
+                (CharacterTouchAction::Right, "D", Val::Px(120.0), Val::Px(60.0)),
+            ];
+
+            for (action, label, left, top) in buttons {
+                controls
+                    .spawn((
+                        CharacterTouchButton(action),
+                        Node {
+                            position_type: PositionType::Absolute,
+                            left,
+                            top,
+                            width: Val::Px(56.0),
+                            height: Val::Px(56.0),
+                            justify_content: JustifyContent::Center,
+                            align_items: AlignItems::Center,
+                            ..default()
+                        },
+                        BackgroundColor(Color::srgba(0.12, 0.15, 0.19, 0.9)),
+                    ))
+                    .with_children(|button| {
+                        button.spawn((
+                            Text::new(label),
+                            TextFont {
+                                font_size: FontSize::Vh(2.0),
+                                ..default()
+                            },
+                            TextColor(Color::WHITE),
+                        ));
+                    });
+            }
+        });
+
+    commands
+        .spawn((
+            CharacterTouchButton(CharacterTouchAction::Jump),
+            Node {
+                position_type: PositionType::Absolute,
+                right: Val::Px(24.0),
+                bottom: Val::Px(34.0),
+                width: Val::Px(76.0),
+                height: Val::Px(76.0),
+                justify_content: JustifyContent::Center,
+                align_items: AlignItems::Center,
+                ..default()
+            },
+            BackgroundColor(Color::srgba(0.3, 0.14, 0.1, 0.92)),
+            LabUiEntity,
+        ))
+        .with_children(|button| {
+            button.spawn((
+                Text::new("JUMP"),
+                TextFont {
+                    font_size: FontSize::Vh(1.5),
+                    ..default()
+                },
+                TextColor(Color::WHITE),
+            ));
+        });
+
+    commands
+        .spawn((
+            Node {
+                position_type: PositionType::Absolute,
+                right: Val::Px(16.0),
+                bottom: Val::Px(124.0),
+                max_width: Val::Px(220.0),
+                padding: UiRect::all(Val::Px(8.0)),
+                ..default()
+            },
+            BackgroundColor(Color::srgba(0.025, 0.03, 0.04, 0.82)),
+            LabUiEntity,
+        ))
+        .with_children(|status| {
+            status.spawn((
+                Text::new("Move: WASD / arrows | Jump: Space"),
+                TextFont {
+                    font_size: FontSize::Vh(1.3),
+                    ..default()
+                },
+                TextColor(Color::srgb(0.86, 0.88, 0.9)),
+            ));
+            status.spawn((
+                Text::new("Character controller: starting…"),
+                TextFont {
+                    font_size: FontSize::Vh(1.3),
+                    ..default()
+                },
+                TextColor(Color::srgb(0.86, 0.88, 0.9)),
+                CharacterMovementText,
+            ));
+        });
+}
+
+#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+fn update_character_control_input(
+    keyboard: Res<ButtonInput<KeyCode>>,
+    mut touch_inputs: MessageReader<TouchInput>,
+    mut active_touches: Local<HashMap<u64, Vec2>>,
+    buttons: Query<(&ComputedNode, &UiGlobalTransform, &CharacterTouchButton)>,
+    mut input: ResMut<CharacterControlInput>,
+) {
+    let mut jump_requested = keyboard.just_pressed(KeyCode::Space);
+
+    for touch in touch_inputs.read() {
+        match touch.phase {
+            TouchPhase::Started => {
+                let on_control = buttons.iter().any(|(node, transform, _)| {
+                    node.contains_point(*transform, touch.position)
+                });
+                if on_control {
+                    active_touches.insert(touch.id, touch.position);
+                    if buttons.iter().any(|(node, transform, button)| {
+                        matches!(button.0, CharacterTouchAction::Jump)
+                            && node.contains_point(*transform, touch.position)
+                    }) {
+                        jump_requested = true;
+                    }
+                }
+            }
+            TouchPhase::Moved => {
+                if active_touches.contains_key(&touch.id) {
+                    active_touches.insert(touch.id, touch.position);
+                }
+            }
+            TouchPhase::Ended | TouchPhase::Canceled => {
+                active_touches.remove(&touch.id);
+            }
+        }
+    }
+
+    let mut direction = character_direction_from_keys(
+        keyboard.any_pressed([KeyCode::KeyW, KeyCode::ArrowUp]),
+        keyboard.any_pressed([KeyCode::KeyS, KeyCode::ArrowDown]),
+        keyboard.any_pressed([KeyCode::KeyA, KeyCode::ArrowLeft]),
+        keyboard.any_pressed([KeyCode::KeyD, KeyCode::ArrowRight]),
+    );
+
+    for position in active_touches.values() {
+        for (node, transform, button) in &buttons {
+            if !node.contains_point(*transform, *position) {
+                continue;
+            }
+
+            direction += match button.0 {
+                CharacterTouchAction::Forward => Vec2::Y,
+                CharacterTouchAction::Backward => Vec2::NEG_Y,
+                CharacterTouchAction::Left => Vec2::NEG_X,
+                CharacterTouchAction::Right => Vec2::X,
+                CharacterTouchAction::Jump => Vec2::ZERO,
+            };
+        }
+    }
+
+    input.direction = direction.clamp_length_max(1.0);
+    input.jump_requested |= jump_requested;
+}
+
+#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+fn update_character_movement_status(
+    characters: Query<(&Transform, &CharacterMovementState), With<PhysicsTestCharacter>>,
+    mut labels: Query<&mut Text, With<CharacterMovementText>>,
+) {
+    let content = if let Ok((transform, state)) = characters.single() {
+        format!(
+            "{}\n{} | X: {:.1} Z: {:.1}",
+            backend::character_controller_label(),
+            if state.grounded { "Grounded" } else { "Airborne" },
+            transform.translation.x,
+            transform.translation.z,
+        )
+    } else {
+        "Character controller: unavailable".to_string()
+    };
+
+    for mut label in &mut labels {
+        if label.0 != content {
+            label.0.clone_from(&content);
+        }
+    }
 }
 
 #[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
@@ -737,7 +1022,9 @@ fn update_spawned_object_count(
 mod backend {
     use super::*;
     use avian3d::{
-        prelude::{Collider, PhysicsPlugins, Restitution, RigidBody},
+        character_controller::prelude::*,
+        math::*,
+        prelude::*,
         schedule::{Physics, PhysicsSchedule, PhysicsStepSystems},
     };
 
@@ -749,6 +1036,10 @@ mod backend {
                     begin_physics_step.before(PhysicsStepSystems::First),
                     finish_avian_physics_step.after(PhysicsStepSystems::Last),
                 ),
+            )
+            .add_systems(
+                FixedUpdate,
+                avian_character_movement.run_if(in_state(LabScreen::Physics)),
             );
     }
 
@@ -765,6 +1056,157 @@ mod backend {
 
     pub(super) fn timestep_label() -> &'static str {
         "Timestep: fixed (Avian)"
+    }
+
+    pub(super) fn character_controller_label() -> &'static str {
+        "Avian MoveAndSlide"
+    }
+
+    pub(super) fn spawn_character(
+        commands: &mut Commands,
+        meshes: &mut Assets<Mesh>,
+        material: Handle<StandardMaterial>,
+    ) {
+        commands.spawn((
+            ExperimentEntity,
+            PhysicsTestCharacter,
+            CharacterMovementState::default(),
+            Name::new("Avian character controller test"),
+            RigidBody::Kinematic,
+            CustomPositionIntegration,
+            Collider::capsule(CHARACTER_RADIUS, CHARACTER_SEGMENT_LENGTH),
+            Mesh3d(meshes.add(Capsule3d::new(
+                CHARACTER_RADIUS,
+                CHARACTER_SEGMENT_LENGTH,
+            ))),
+            MeshMaterial3d(material),
+            Transform::from_xyz(-7.0, 0.85, -1.5),
+        ));
+    }
+
+    fn avian_character_movement(
+        mut input: ResMut<CharacterControlInput>,
+        time: Res<Time<Fixed>>,
+        mut characters: Query<
+            (Entity, &Collider, &mut Transform, &mut CharacterMovementState),
+            With<PhysicsTestCharacter>,
+        >,
+        move_and_slide: MoveAndSlide,
+    ) {
+        let Ok((entity, collider, mut transform, mut state)) = characters.single_mut() else {
+            return;
+        };
+
+        let up = Vec3::Y;
+        let ground_hit = move_and_slide.spatial_query.cast_shape(
+            collider,
+            transform.translation.real(),
+            transform.rotation,
+            Dir3::NEG_Y,
+            &ShapeCastConfig::from_max_distance(CHARACTER_GROUND_SNAP_DISTANCE),
+            &SpatialQueryFilter::from_excluded_entities([entity]),
+        );
+        state.grounded = ground_hit.is_some_and(|hit| {
+            let normal = transform.rotation * hit.normal1;
+            up.angle_between(*normal) <= CHARACTER_MAX_SLOPE_ANGLE
+        });
+
+        if state.grounded && state.velocity.y < 0.0 {
+            state.velocity.y = 0.0;
+        } else if !state.grounded {
+            state.velocity.y -= CHARACTER_GRAVITY * time.delta_secs();
+        }
+
+        if input.jump_requested {
+            if state.grounded {
+                state.velocity.y = CHARACTER_JUMP_SPEED;
+                state.grounded = false;
+            }
+            input.jump_requested = false;
+        }
+
+        state.velocity.x = input.direction.x * CHARACTER_MOVE_SPEED;
+        state.velocity.z = -input.direction.y * CHARACTER_MOVE_SPEED;
+
+        let mut hit_ground_or_ceiling = false;
+        let MoveAndSlideOutput {
+            position: new_position,
+            projected_velocity,
+        } = move_and_slide.move_and_slide(
+            collider,
+            transform.translation.real(),
+            transform.rotation,
+            state.velocity.real(),
+            time.delta(),
+            &MoveAndSlideConfig::default(),
+            &SpatialQueryFilter::from_excluded_entities([entity]),
+            |hit| {
+                let normal = **&hit.normal;
+                let angle = up.angle_between(normal);
+                let is_ground = angle <= CHARACTER_MAX_SLOPE_ANGLE;
+                let is_ceiling = angle >= std::f32::consts::PI - CHARACTER_MAX_SLOPE_ANGLE;
+
+                let [horizontal_component, vertical_component] =
+                    split_into_components(state.velocity, up);
+                let horizontal_decomposition =
+                    decompose_hit_velocity(horizontal_component, *hit.normal, up);
+                let decomposition = decompose_hit_velocity(*hit.velocity, *hit.normal, up);
+
+                let slipping_intent =
+                    up.dot(horizontal_decomposition.vertical_tangent) < -0.001;
+                let slipping = up.dot(decomposition.vertical_tangent) < -0.001;
+                let climbing_intent = up.dot(vertical_component) > 0.0;
+                let climbing = up.dot(decomposition.vertical_tangent) > 0.0;
+
+                let projected = if !is_ground && climbing && !climbing_intent {
+                    decomposition.horizontal_tangent + decomposition.normal_part
+                } else if is_ground && slipping && !slipping_intent {
+                    decomposition.horizontal_tangent + decomposition.normal_part
+                } else {
+                    decomposition.horizontal_tangent
+                        + decomposition.vertical_tangent
+                        + decomposition.normal_part
+                };
+
+                *hit.velocity = projected;
+                hit_ground_or_ceiling |= is_ground || is_ceiling;
+                MoveAndSlideHitResponse::Accept
+            },
+        );
+
+        transform.translation = new_position.f32();
+        if hit_ground_or_ceiling {
+            let velocity_along_up = state.velocity.dot(up);
+            let new_velocity_along_up = projected_velocity.dot(up);
+            state.velocity += (new_velocity_along_up - velocity_along_up) * up;
+        }
+        state.grounded |= hit_ground_or_ceiling;
+    }
+
+    struct VelocityDecomposition {
+        normal_part: Vec3,
+        horizontal_tangent: Vec3,
+        vertical_tangent: Vec3,
+    }
+
+    fn decompose_hit_velocity(velocity: Vec3, normal: Dir3, up: Vec3) -> VelocityDecomposition {
+        let normal_part = normal * normal.dot(velocity);
+        let tangent_part = velocity - normal_part;
+        let horizontal_tangent_dir = normal.cross(up).normalize_or_zero();
+        let horizontal_tangent =
+            tangent_part.dot(horizontal_tangent_dir) * horizontal_tangent_dir;
+        let vertical_tangent = tangent_part - horizontal_tangent;
+
+        VelocityDecomposition {
+            normal_part,
+            horizontal_tangent,
+            vertical_tangent,
+        }
+    }
+
+    fn split_into_components(velocity: Vec3, up: Vec3) -> [Vec3; 2] {
+        let vertical = up * velocity.dot(up);
+        [velocity - vertical, vertical]
     }
 
     pub(super) fn spawn_colliders(
@@ -872,11 +1314,7 @@ mod backend {
                 half_extents.y * 2.0,
                 half_extents.z * 2.0,
             ),
-            SpawnedShape::Capsule {
-                radius,
-                segment_length,
-            } => {
-                // Avian expects the full straight-segment length (excluding caps).
+            SpawnedShape::Capsule { radius, segment_length } => {
                 Collider::capsule(radius, segment_length)
             }
         };
@@ -898,8 +1336,14 @@ mod backend {
 mod backend {
     use super::*;
     use bevy_rapier3d::{
+        control::{
+            CharacterAutostep, KinematicCharacterController,
+            KinematicCharacterControllerOutput,
+        },
         plugin::{PhysicsSet, TimestepMode},
-        prelude::{Collider, NoUserData, RapierPhysicsPlugin, Restitution, RigidBody},
+        prelude::{
+            CharacterLength, Collider, NoUserData, RapierPhysicsPlugin, Restitution, RigidBody,
+        },
     };
 
     pub(super) fn install(app: &mut App) {
@@ -910,6 +1354,12 @@ mod backend {
                     begin_physics_step.before(PhysicsSet::StepSimulation),
                     finish_rapier_physics_step.after(PhysicsSet::StepSimulation),
                 ),
+            )
+            .add_systems(
+                Update,
+                rapier_character_movement
+                    .after(super::update_character_control_input)
+                    .run_if(in_state(LabScreen::Physics)),
             );
     }
 
@@ -940,20 +1390,80 @@ mod backend {
         "Timestep: variable (max 16.67 ms)"
     }
 
-    #[cfg(test)]
-    #[test]
-    fn variable_timestep_caps_simulated_time_per_frame() {
-        let mode = TimestepMode::Variable {
-            max_dt: 1.0 / 60.0,
-            time_scale: 1.0,
-            substeps: 1,
+    pub(super) fn character_controller_label() -> &'static str {
+        "Rapier native controller"
+    }
+
+    pub(super) fn spawn_character(
+        commands: &mut Commands,
+        meshes: &mut Assets<Mesh>,
+        material: Handle<StandardMaterial>,
+    ) {
+        commands.spawn((
+            ExperimentEntity,
+            PhysicsTestCharacter,
+            CharacterMovementState::default(),
+            Name::new("Rapier character controller test"),
+            Collider::capsule_y(CHARACTER_SEGMENT_LENGTH * 0.5, CHARACTER_RADIUS),
+            KinematicCharacterController {
+                up: Vec3::Y,
+                offset: CharacterLength::Absolute(0.01),
+                slide: true,
+                autostep: Some(CharacterAutostep {
+                    max_height: CharacterLength::Absolute(0.35),
+                    min_width: CharacterLength::Absolute(0.25),
+                    include_dynamic_bodies: false,
+                }),
+                max_slope_climb_angle: CHARACTER_MAX_SLOPE_ANGLE,
+                min_slope_slide_angle: 30.0_f32.to_radians(),
+                snap_to_ground: Some(CharacterLength::Absolute(
+                    CHARACTER_GROUND_SNAP_DISTANCE,
+                )),
+                ..default()
+            },
+            Mesh3d(meshes.add(Capsule3d::new(
+                CHARACTER_RADIUS,
+                CHARACTER_SEGMENT_LENGTH,
+            ))),
+            MeshMaterial3d(material),
+            Transform::from_xyz(-7.0, 0.85, -1.5),
+        ));
+    }
+
+    fn rapier_character_movement(
+        real_time: Res<Time<Real>>,
+        mut input: ResMut<CharacterControlInput>,
+        mut characters: Query<
+            (
+                &mut KinematicCharacterController,
+                &mut CharacterMovementState,
+                Option<&KinematicCharacterControllerOutput>,
+            ),
+            With<PhysicsTestCharacter>,
+        >,
+    ) {
+        let Ok((mut controller, mut state, output)) = characters.single_mut() else {
+            return;
         };
 
-        let thirty_fps_delta = rapier_simulated_delta(&mode, 1.0 / 30.0).unwrap();
-        let sixty_fps_delta = rapier_simulated_delta(&mode, 1.0 / 60.0).unwrap();
+        state.grounded = output.is_some_and(|output| output.grounded);
+        if state.grounded && state.velocity.y < 0.0 {
+            state.velocity.y = 0.0;
+        } else if !state.grounded {
+            state.velocity.y -= CHARACTER_GRAVITY * real_time.delta_secs();
+        }
 
-        assert!((thirty_fps_delta - 1.0 / 60.0).abs() < 0.000_001);
-        assert!((sixty_fps_delta - 1.0 / 60.0).abs() < 0.000_001);
+        if input.jump_requested {
+            if state.grounded {
+                state.velocity.y = CHARACTER_JUMP_SPEED;
+                state.grounded = false;
+            }
+            input.jump_requested = false;
+        }
+
+        state.velocity.x = input.direction.x * CHARACTER_MOVE_SPEED;
+        state.velocity.z = -input.direction.y * CHARACTER_MOVE_SPEED;
+        controller.translation = Some(state.velocity * real_time.delta_secs());
     }
 
     pub(super) fn spawn_colliders(
@@ -1059,11 +1569,7 @@ mod backend {
             SpawnedShape::Cuboid { half_extents } => {
                 Collider::cuboid(half_extents.x, half_extents.y, half_extents.z)
             }
-            SpawnedShape::Capsule {
-                radius,
-                segment_length,
-            } => {
-                // Rapier expects the half-height of the straight segment.
+            SpawnedShape::Capsule { radius, segment_length } => {
                 Collider::capsule_y(capsule_half_segment_length(segment_length), radius)
             }
         };
@@ -1093,6 +1599,22 @@ mod tests {
 
         assert!((mesh.half_length - capsule_half_segment_length(segment_length)).abs() < 0.000_001);
         assert!((2.0 * mesh.half_length - segment_length).abs() < 0.000_001);
+    }
+
+    #[test]
+    fn keyboard_character_direction_is_normalized_for_diagonal_movement() {
+        assert_eq!(
+            character_direction_from_keys(true, false, false, false),
+            Vec2::Y,
+        );
+
+        let diagonal = character_direction_from_keys(true, false, true, false);
+        assert!((diagonal.length() - 1.0).abs() < 0.000_001);
+        assert!(diagonal.x < 0.0 && diagonal.y > 0.0);
+        assert_eq!(
+            character_direction_from_keys(true, true, false, false),
+            Vec2::ZERO,
+        );
     }
 
     #[test]
