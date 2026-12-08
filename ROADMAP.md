@@ -21,7 +21,10 @@
 
 - [ ] Extend runtime observation with broader resource/memory metrics where supported.
 - [ ] Add scenario registration within experiments for repeatable test cases.
-- [ ] Add a character-movement comparison to the physics experiment (grounding, slope limits, autostep, sliding, and collision response).
+- [x] Add Avian MoveAndSlide and Rapier native kinematic character-controller tests with desktop keyboard and Android touch controls.
+- [x] Add character grounded/airborne and position readout; reduce physics diagnostics text to viewport-relative sizing.
+- [ ] Verify character movement, ramp handling, low/high steps, jumping, and collision response on Android and desktop.
+- [ ] Compare character-controller behavior and performance with equivalent load and timestep conditions.
 - [ ] Verify selection persistence and experiment switching on Android.
 - [ ] Record representative Android runtime and performance observations for each experiment.
 
