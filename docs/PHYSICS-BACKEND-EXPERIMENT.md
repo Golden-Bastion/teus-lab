@@ -16,7 +16,7 @@ Build exactly one backend at a time. The default build remains the existing rend
 The same visible course and collider placements are used for both backends:
 
 - A static floor.
-- A rotated ramp.
+- A 20° ramp and a steeper 40° ramp.
 - Two step heights.
 - A vertical wall.
 - Dynamic sphere, capsule, and box bodies dropped onto the course.
@@ -85,11 +85,11 @@ Controls:
 
 - Desktop: WASD or arrow keys to move; Space to jump.
 - Touch: use the on-screen D-pad and Jump control.
-- Move from the starting area toward the ramp, low and high steps, and wall. Restart the experiment to restore the starting position.
+- Move from the starting area toward the 20° ramp, low and high steps, 40° ramp, and wall. The 40° ramp tests the 35° climb limit. Restart the experiment to restore the starting position.
 
 The backend implementations intentionally expose their different controller trade-offs rather than pretending the implementations are identical:
 
-- **Rapier:** uses its native kinematic character controller with sliding, a 35° maximum climb angle, 30° minimum slide angle, 0.16 m ground snap, and autostep up to 0.35 m high with 0.25 m minimum width. The low step is 0.25 m high and is within the configured autostep limit; the 0.5 m high step is above it.
+- **Rapier:** uses its native kinematic character controller with sliding, a 35° maximum climb angle, 30° minimum slide angle, 0.16 m ground snap, and autostep up to 0.35 m high with 0.25 m minimum width. The low step is 0.25 m high and is within the configured autostep limit; the 0.5 m high step is above it. Impulses against dynamic bodies are disabled so this first pass compares static-course movement rather than pushing behaviour.
 - **Avian:** uses its `MoveAndSlide` system parameter with custom ground detection, a 35° slope limit, gravity, jumping, and collision sliding. Avian does not provide a built-in character controller or a built-in autostep setting; this test does not implement custom step-up logic. The amount of application code required to build and maintain this behavior is part of the comparison.
 
 Both controllers derive movement and gravity from their backend's simulation delta. In particular, the Rapier test uses the same capped simulation delta as the Rapier timing telemetry. When Rapier's current variable timestep advances less simulation time than wall-clock time, the character will also travel more slowly in real time. This is deliberate: the test should reflect the actual simulation policy rather than compensate for it with real-time movement.
@@ -111,7 +111,7 @@ No performance or compatibility conclusion should be recorded until actual runti
 
 ## Manual load observation (8 December 2026)
 
-The user tested both backends on the same target device:
+The user reported the following observations for both backend builds:
 
 - Both averaged approximately 20–23 FPS with the initial course.
 - At the 128-body limit, both fell to approximately 17 FPS.
