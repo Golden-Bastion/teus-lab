@@ -23,6 +23,7 @@
 - [ ] Add scenario registration within experiments for repeatable test cases.
 - [x] Add Avian MoveAndSlide and Rapier native kinematic character-controller tests with desktop keyboard and Android touch controls.
 - [x] Add character grounded/airborne and position readout; reduce physics diagnostics text to viewport-relative sizing.
+- [x] Configure Rapier's 60 Hz interpolated timestep and report actual executed physics steps, including catch-up substeps.
 - [ ] Verify character movement, ramp handling, low/high steps, jumping, and collision response on Android and desktop.
 - [ ] Compare character-controller behavior under matched load, recording each backend's default timestep effect separately.
 - [ ] Verify selection persistence and experiment switching on Android.
