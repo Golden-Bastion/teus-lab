@@ -1158,7 +1158,7 @@ mod backend {
         );
         state.grounded = ground_hit.is_some_and(|hit| {
             let normal = transform.rotation * hit.normal1;
-            let walkable = up.angle_between(*normal) <= CHARACTER_MAX_SLOPE_ANGLE;
+            let walkable = up.angle_between(normal) <= CHARACTER_MAX_SLOPE_ANGLE;
             if walkable {
                 let snap_distance = (hit.distance - CHARACTER_GROUND_OFFSET).max(0.0);
                 transform.translation.y -= snap_distance;
