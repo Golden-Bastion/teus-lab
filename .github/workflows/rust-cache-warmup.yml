@@ -43,10 +43,10 @@ jobs:
           sudo apt-get install --yes libasound2-dev libudev-dev libxkbcommon-dev libx11-dev libxi-dev libxcursor-dev libxrandr-dev libxinerama-dev libxkbcommon-x11-dev libgl1-mesa-dev
 
       - name: Run Clippy
-        run: cargo clippy --all-targets -- -D warnings
+        run: cargo clippy -- -D warnings
 
       - name: Run Clippy with Avian
-        run: cargo clippy --all-targets --features physics-avian -- -D warnings
+        run: cargo clippy --features physics-avian -- -D warnings
 
       - name: Run Clippy with Rapier
-        run: cargo clippy --all-targets --features physics-rapier -- -D warnings
+        run: cargo clippy --features physics-rapier -- -D warnings
