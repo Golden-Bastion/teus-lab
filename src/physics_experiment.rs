@@ -1141,7 +1141,7 @@ mod backend {
             &MoveAndSlideConfig::default(),
             &SpatialQueryFilter::from_excluded_entities([entity]),
             |hit| {
-                let normal = **&hit.normal;
+                let normal = **hit.normal;
                 let angle = up.angle_between(normal);
                 let is_ground = angle <= CHARACTER_MAX_SLOPE_ANGLE;
                 let is_ceiling = angle >= std::f32::consts::PI - CHARACTER_MAX_SLOPE_ANGLE;
@@ -1431,7 +1431,8 @@ mod backend {
     }
 
     fn rapier_character_movement(
-        real_time: Res<Time<Real>>,
+        physics_time: Res<Time>,
+        timestep: Res<TimestepMode>,
         mut input: ResMut<CharacterControlInput>,
         mut characters: Query<
             (
@@ -1446,11 +1447,17 @@ mod backend {
             return;
         };
 
+        let delta_seconds = rapier_simulated_delta(
+            &timestep,
+            physics_time.delta_secs_f64(),
+        )
+        .unwrap_or(physics_time.delta_secs_f64()) as f32;
+
         state.grounded = output.is_some_and(|output| output.grounded);
         if state.grounded && state.velocity.y < 0.0 {
             state.velocity.y = 0.0;
         } else if !state.grounded {
-            state.velocity.y -= CHARACTER_GRAVITY * real_time.delta_secs();
+            state.velocity.y -= CHARACTER_GRAVITY * delta_seconds;
         }
 
         if input.jump_requested {
@@ -1463,7 +1470,7 @@ mod backend {
 
         state.velocity.x = input.direction.x * CHARACTER_MOVE_SPEED;
         state.velocity.z = -input.direction.y * CHARACTER_MOVE_SPEED;
-        controller.translation = Some(state.velocity * real_time.delta_secs());
+        controller.translation = Some(state.velocity * delta_seconds);
     }
 
     pub(super) fn spawn_colliders(
