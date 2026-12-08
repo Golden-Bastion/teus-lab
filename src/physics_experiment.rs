@@ -1,7 +1,7 @@
 //! Optional, backend-specific collision and rigid-body test course.
 //!
-//! Build with exactly one of `physics-avian` or `physics-rapier`. The
-//! visible course and body placements are shared; only collider APIs differ.
+//! Build with exactly one of `physics-avian` or `physics-rapier`. Course
+//! geometry and character movement settings are shared; controller APIs differ.
 
 use bevy::prelude::*;
 
@@ -1382,9 +1382,7 @@ mod backend {
             )
             .add_systems(
                 Update,
-                rapier_character_movement
-                    .after(super::update_character_control_input)
-                    .run_if(in_state(LabScreen::Physics)),
+                rapier_character_movement.run_if(in_state(LabScreen::Physics)),
             );
     }
 
