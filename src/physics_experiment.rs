@@ -1419,18 +1419,18 @@ mod backend {
             time_scale: 1.0,
             substeps: 1,
         })
-            .add_plugins(RapierPhysicsPlugin::<NoUserData>::default())
-            .add_systems(
-                PostUpdate,
-                (
-                    begin_physics_step.before(PhysicsSet::StepSimulation),
-                    finish_rapier_physics_step.after(PhysicsSet::StepSimulation),
-                ),
-            )
-            .add_systems(
-                Update,
-                rapier_character_movement.run_if(in_state(LabScreen::Physics)),
-            );
+        .add_plugins(RapierPhysicsPlugin::<NoUserData>::default())
+        .add_systems(
+            PostUpdate,
+            (
+                begin_physics_step.before(PhysicsSet::StepSimulation),
+                finish_rapier_physics_step.after(PhysicsSet::StepSimulation),
+            ),
+        )
+        .add_systems(
+            Update,
+            rapier_character_movement.run_if(in_state(LabScreen::Physics)),
+        );
     }
 
     fn begin_physics_step(mut metrics: ResMut<PhysicsRuntimeMetrics>) {
@@ -1447,11 +1447,8 @@ mod backend {
             .iter()
             .map(|context| context.step_stats().num_steps)
             .sum::<usize>();
-        let simulated_delta = rapier_simulated_delta(
-            &timestep,
-            physics_time.delta_secs_f64(),
-            executed_steps,
-        );
+        let simulated_delta =
+            rapier_simulated_delta(&timestep, physics_time.delta_secs_f64(), executed_steps);
         metrics.finish_steps(executed_steps as u64, Some(simulated_delta));
     }
 
@@ -1469,16 +1466,12 @@ mod backend {
                 (frame_delta * f64::from(time_scale)).min(f64::from(max_dt))
                     / substeps.max(1) as f64
             }
-            TimestepMode::Fixed { dt, substeps } => {
-                f64::from(dt) / substeps.max(1) as f64
-            }
+            TimestepMode::Fixed { dt, substeps } => f64::from(dt) / substeps.max(1) as f64,
             TimestepMode::Interpolated {
                 dt,
                 time_scale,
                 substeps,
-            } => {
-                f64::from(dt) * f64::from(time_scale) / substeps.max(1) as f64
-            }
+            } => f64::from(dt) * f64::from(time_scale) / substeps.max(1) as f64,
         };
 
         executed_steps as f64 * step_delta
