@@ -32,7 +32,7 @@ bevy = { version = "=0.20.0", default-features = false, features = [
     "touch",
 ] }
 
-crashview = { git = "https://github.com/right-ward/crashview", rev = "c0d6606be0c0f22be1353efd20f48f85bb0d6d66", features = ["viewer", "tracing"] }
+crashview = { version = "0.1.2", features = ["viewer", "tracing"] }
 avian3d = { version = "=0.8.0", default-features = false, features = ["3d", "default-collider", "parry-f32"], optional = true }
 bevy_rapier3d = { version = "=0.37.0", default-features = false, features = ["dim3"], optional = true }
 
