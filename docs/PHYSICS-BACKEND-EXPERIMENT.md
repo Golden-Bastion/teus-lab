@@ -17,7 +17,8 @@ The same visible course and collider placements are used for both backends:
 
 - A static floor.
 - A 20° ramp and a steeper 40° ramp.
-- Two step heights.
+- Two step heights (0.25 m and 0.5 m).
+- A vertical wall.
 - A vertical wall.
 - Dynamic sphere, capsule, and box bodies dropped onto the course.
 
@@ -71,7 +72,8 @@ For each backend, record:
 - APK/backend variant and whether shadow maps were enabled.
 - Startup success and any crash log.
 - Whether each body settles, jitters, tunnels, or penetrates.
-- Behavior on the ramp, steps, and wall.
+- Behavior on both ramps, both step heights, and the wall.
+- Character grounding, jumping, movement along walls, and the visible character position/vertical-speed readout.
 - Frame-time/performance observations after the scene has settled.
 - Any backend-specific warnings or setup complexity.
 
