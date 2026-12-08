@@ -180,7 +180,7 @@ pub(crate) fn spawn_panel(commands: &mut Commands, include_physics: bool) {
             ));
             if include_physics {
                 panel.spawn((
-                    Text::new("PHYSICS TELEMETRY\\nCollecting physics telemetry…"),
+                    Text::new("Collecting physics telemetry…"),
                     TextFont {
                         font_size: FontSize::Vh(1.2),
                         ..default()
