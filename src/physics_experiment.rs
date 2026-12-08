@@ -214,16 +214,20 @@ impl PhysicsRuntimeMetrics {
     }
 
     fn finish_step(&mut self, simulated_delta: Option<f64>) {
+        self.finish_steps(1, simulated_delta);
+    }
+
+    fn finish_steps(&mut self, step_count: u64, simulated_delta: Option<f64>) {
         let Some(started) = self.step_started.take() else {
             return;
         };
 
         let wall_seconds = started.elapsed().as_secs_f64();
-        if simulated_delta == Some(0.0) {
+        if step_count == 0 || simulated_delta == Some(0.0) {
             return;
         }
 
-        self.window_step_count += 1;
+        self.window_step_count += step_count;
         self.window_step_wall_seconds += wall_seconds;
         if let Some(delta) = simulated_delta {
             self.window_simulated_seconds += delta;
@@ -1314,6 +1318,7 @@ mod backend {
             ExperimentEntity,
             Name::new("Physics sphere body"),
             RigidBody::Dynamic,
+            TransformInterpolation::default(),
             Mesh3d(meshes.add(Sphere::new(0.35))),
             MeshMaterial3d(dynamic_material.clone()),
             Collider::sphere(0.35),
@@ -1324,6 +1329,7 @@ mod backend {
             ExperimentEntity,
             Name::new("Physics capsule body"),
             RigidBody::Dynamic,
+            TransformInterpolation::default(),
             Mesh3d(meshes.add(Capsule3d::new(0.25, 0.6))),
             MeshMaterial3d(dynamic_material.clone()),
             Collider::capsule(0.25, 0.6),
@@ -1334,6 +1340,7 @@ mod backend {
             ExperimentEntity,
             Name::new("Physics box body"),
             RigidBody::Dynamic,
+            TransformInterpolation::default(),
             Mesh3d(meshes.add(Cuboid::new(0.6, 0.6, 0.6))),
             MeshMaterial3d(dynamic_material),
             Collider::cuboid(0.6, 0.6, 0.6),
@@ -1399,14 +1406,20 @@ mod backend {
         control::{
             CharacterAutostep, KinematicCharacterController, KinematicCharacterControllerOutput,
         },
-        plugin::{PhysicsSet, TimestepMode},
+        dynamics::TransformInterpolation,
+        plugin::{context::RapierContextSimulation, PhysicsSet, TimestepMode},
         prelude::{
             CharacterLength, Collider, NoUserData, RapierPhysicsPlugin, Restitution, RigidBody,
         },
     };
 
     pub(super) fn install(app: &mut App) {
-        app.add_plugins(RapierPhysicsPlugin::<NoUserData>::default())
+        app.insert_resource(TimestepMode::Interpolated {
+            dt: 1.0 / 60.0,
+            time_scale: 1.0,
+            substeps: 1,
+        })
+            .add_plugins(RapierPhysicsPlugin::<NoUserData>::default())
             .add_systems(
                 PostUpdate,
                 (
@@ -1428,23 +1441,51 @@ mod backend {
         mut metrics: ResMut<PhysicsRuntimeMetrics>,
         physics_time: Res<Time>,
         timestep: Res<TimestepMode>,
+        contexts: Query<&RapierContextSimulation>,
     ) {
-        let simulated_delta = rapier_simulated_delta(&timestep, physics_time.delta_secs_f64());
-        metrics.finish_step(simulated_delta);
+        let executed_steps = contexts
+            .iter()
+            .map(|context| context.step_stats().num_steps)
+            .sum::<usize>();
+        let simulated_delta = rapier_simulated_delta(
+            &timestep,
+            physics_time.delta_secs_f64(),
+            executed_steps,
+        );
+        metrics.finish_steps(executed_steps as u64, Some(simulated_delta));
     }
 
-    fn rapier_simulated_delta(timestep: &TimestepMode, frame_delta: f64) -> Option<f64> {
-        match *timestep {
+    pub(super) fn rapier_simulated_delta(
+        timestep: &TimestepMode,
+        frame_delta: f64,
+        executed_steps: usize,
+    ) -> f64 {
+        let step_delta = match *timestep {
             TimestepMode::Variable {
-                max_dt, time_scale, ..
-            } => Some((frame_delta * f64::from(time_scale)).min(f64::from(max_dt))),
-            TimestepMode::Fixed { dt, .. } => Some(f64::from(dt)),
-            TimestepMode::Interpolated { .. } => None,
-        }
+                max_dt,
+                time_scale,
+                substeps,
+            } => {
+                (frame_delta * f64::from(time_scale)).min(f64::from(max_dt))
+                    / substeps.max(1) as f64
+            }
+            TimestepMode::Fixed { dt, substeps } => {
+                f64::from(dt) / substeps.max(1) as f64
+            }
+            TimestepMode::Interpolated {
+                dt,
+                time_scale,
+                substeps,
+            } => {
+                f64::from(dt) * f64::from(time_scale) / substeps.max(1) as f64
+            }
+        };
+
+        executed_steps as f64 * step_delta
     }
 
     pub(super) fn timestep_label() -> &'static str {
-        "Timestep: variable (max 16.67 ms)"
+        "Timestep: interpolated (60 Hz)"
     }
 
     pub(super) fn character_controller_label() -> &'static str {
@@ -1462,6 +1503,7 @@ mod backend {
             CharacterMovementState::default(),
             Name::new("Rapier character controller test"),
             RigidBody::KinematicPositionBased,
+            TransformInterpolation::default(),
             Collider::capsule_y(CHARACTER_SEGMENT_LENGTH * 0.5, CHARACTER_RADIUS),
             KinematicCharacterController {
                 up: Vec3::Y,
@@ -1486,7 +1528,6 @@ mod backend {
 
     fn rapier_character_movement(
         physics_time: Res<Time>,
-        timestep: Res<TimestepMode>,
         mut input: ResMut<CharacterControlInput>,
         mut characters: Query<
             (
@@ -1501,8 +1542,9 @@ mod backend {
             return;
         };
 
-        let delta_seconds = rapier_simulated_delta(&timestep, physics_time.delta_secs_f64())
-            .unwrap_or(physics_time.delta_secs_f64()) as f32;
+        // The character controller requests one displacement per rendered-frame update;
+        // Rapier's interpolated scheduler may execute several fixed physics steps afterward.
+        let delta_seconds = physics_time.delta_secs();
 
         state.grounded = output.is_some_and(|output| output.grounded);
         if state.grounded && state.velocity.y < 0.0 {
@@ -1645,6 +1687,7 @@ mod backend {
             SpawnedPhysicsObject,
             Name::new("Random physics test body"),
             RigidBody::Dynamic,
+            TransformInterpolation::default(),
             Mesh3d(mesh),
             MeshMaterial3d(material),
             collider,
@@ -1734,18 +1777,35 @@ mod tests {
         assert!((metrics.average_step_ms - 0.5).abs() < 0.001);
     }
 
+    #[cfg(feature = "physics-rapier")]
     #[test]
-    fn telemetry_marks_interpolated_simulation_rate_as_unknown() {
-        let mut metrics = PhysicsRuntimeMetrics {
-            window_elapsed: 1.0,
-            window_step_count: 60,
-            window_simulation_time_unknown: true,
-            ..default()
+    fn rapier_interpolated_timestep_counts_actual_catch_up_steps() {
+        use bevy_rapier3d::plugin::TimestepMode;
+
+        let timestep = TimestepMode::Interpolated {
+            dt: 1.0 / 60.0,
+            time_scale: 1.0,
+            substeps: 1,
         };
 
-        metrics.update_window(0.0);
+        let simulated_delta = backend::rapier_simulated_delta(&timestep, 0.05, 3);
+        assert!((simulated_delta - 0.05).abs() < 0.000_001);
+        assert_eq!(backend::rapier_simulated_delta(&timestep, 0.05, 0), 0.0);
+    }
 
-        assert_eq!(metrics.simulated_time_ratio, None);
+    #[cfg(feature = "physics-rapier")]
+    #[test]
+    fn rapier_variable_timestep_accounts_for_its_cap_and_substeps() {
+        use bevy_rapier3d::plugin::TimestepMode;
+
+        let timestep = TimestepMode::Variable {
+            max_dt: 1.0 / 60.0,
+            time_scale: 1.0,
+            substeps: 2,
+        };
+
+        let simulated_delta = backend::rapier_simulated_delta(&timestep, 0.05, 2);
+        assert!((simulated_delta - (1.0 / 60.0)).abs() < 0.000_001);
     }
 
     #[test]
