@@ -1,7 +1,8 @@
-All art, audio, and other creative assets in this repository (the
-"Assets"), excluding source code, are licensed under the Creative
-Commons Attribution-NonCommercial-NoDerivatives 4.0 International
-License (CC BY-NC-ND 4.0).
+The files in data/assets/spatial/ are unmodified copies of creative
+assets from The Ever-Unfolding Saga (TEUS). These copied assets are
+excluded from the repository's Apache-2.0 source-code license and remain
+licensed under the Creative Commons Attribution-NonCommercial-NoDerivatives
+4.0 International License (CC BY-NC-ND 4.0).
 
 Copyright (c) 2026 right-ward
 
@@ -23,4 +24,3 @@ Under the following terms:
 
 Full license text: https://creativecommons.org/licenses/by-nc-nd/4.0/legalcode
 License deed summary: https://creativecommons.org/licenses/by-nc-nd/4.0/
-
