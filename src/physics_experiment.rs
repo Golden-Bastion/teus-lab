@@ -1155,6 +1155,7 @@ mod backend {
         state.velocity.x = input.direction.x * CHARACTER_MOVE_SPEED;
         state.velocity.z = -input.direction.y * CHARACTER_MOVE_SPEED;
 
+        let mut hit_ground = false;
         let mut hit_ground_or_ceiling = false;
         let MoveAndSlideOutput {
             position: new_position,
@@ -1196,6 +1197,7 @@ mod backend {
                 };
 
                 *hit.velocity = projected;
+                hit_ground |= is_ground;
                 hit_ground_or_ceiling |= is_ground || is_ceiling;
                 MoveAndSlideHitResponse::Accept
             },
@@ -1207,7 +1209,7 @@ mod backend {
             let new_velocity_along_up = projected_velocity.dot(up);
             state.velocity += (new_velocity_along_up - velocity_along_up) * up;
         }
-        state.grounded |= hit_ground_or_ceiling;
+        state.grounded |= hit_ground;
     }
 
     struct VelocityDecomposition {
