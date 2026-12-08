@@ -23,7 +23,8 @@
 - [ ] Add scenario registration within experiments for repeatable test cases.
 - [x] Add Avian MoveAndSlide and Rapier native kinematic character-controller tests with desktop keyboard and Android touch controls.
 - [x] Add character grounded/airborne and position readout; reduce physics diagnostics text to viewport-relative sizing.
-- [x] Combine physics telemetry and device/GPU diagnostics in a compact top-right panel; keep navigation and random-body controls grouped at the top-left.
+- [x] Combine device/GPU diagnostics, physics telemetry, and random-body controls in one scrollable top-right physics panel; keep navigation at the top-left.
+- [x] Use Bevy UI button press states for the on-screen character controls, with held movement and edge-triggered jumping.
 - [x] Configure Rapier's 60 Hz interpolated timestep and report actual executed physics steps, including catch-up substeps.
 - [ ] Verify character movement, ramp handling, low/high steps, jumping, and collision response on Android and desktop.
 - [ ] Compare character-controller behavior under matched load, recording Avian's fixed-step and Rapier's interpolated-step behavior separately.
