@@ -82,6 +82,7 @@ struct PhysicsScrollStart(Vec2);
 struct CharacterControlInput {
     direction: Vec2,
     jump_requested: bool,
+    active_touches: HashMap<u64, Vec2>,
 }
 
 #[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
@@ -738,7 +739,12 @@ fn setup_physics_controls(mut commands: Commands) {
 
 
 #[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
-fn setup_character_controls(mut commands: Commands) {
+fn setup_character_controls(
+    mut commands: Commands,
+    mut input: ResMut<CharacterControlInput>,
+) {
+    *input = CharacterControlInput::default();
+
     commands
         .spawn((
             Node {
@@ -853,7 +859,6 @@ fn setup_character_controls(mut commands: Commands) {
 fn update_character_control_input(
     keyboard: Res<ButtonInput<KeyCode>>,
     mut touch_inputs: MessageReader<TouchInput>,
-    mut active_touches: Local<HashMap<u64, Vec2>>,
     buttons: Query<(&ComputedNode, &UiGlobalTransform, &CharacterTouchButton)>,
     mut input: ResMut<CharacterControlInput>,
 ) {
@@ -866,7 +871,7 @@ fn update_character_control_input(
                     node.contains_point(*transform, touch.position)
                 });
                 if on_control {
-                    active_touches.insert(touch.id, touch.position);
+                    input.active_touches.insert(touch.id, touch.position);
                     if buttons.iter().any(|(node, transform, button)| {
                         matches!(button.0, CharacterTouchAction::Jump)
                             && node.contains_point(*transform, touch.position)
@@ -876,12 +881,12 @@ fn update_character_control_input(
                 }
             }
             TouchPhase::Moved => {
-                if active_touches.contains_key(&touch.id) {
-                    active_touches.insert(touch.id, touch.position);
+                if input.active_touches.contains_key(&touch.id) {
+                    input.active_touches.insert(touch.id, touch.position);
                 }
             }
             TouchPhase::Ended | TouchPhase::Canceled => {
-                active_touches.remove(&touch.id);
+                input.active_touches.remove(&touch.id);
             }
         }
     }
@@ -893,7 +898,7 @@ fn update_character_control_input(
         keyboard.any_pressed([KeyCode::KeyD, KeyCode::ArrowRight]),
     );
 
-    for position in active_touches.values() {
+    for position in input.active_touches.values() {
         for (node, transform, button) in &buttons {
             if !node.contains_point(*transform, *position) {
                 continue;
@@ -920,11 +925,13 @@ fn update_character_movement_status(
 ) {
     let content = if let Ok((transform, state)) = characters.single() {
         format!(
-            "{}\n{} | X: {:.1} Z: {:.1}",
+            "{}\n{} | Pos: {:.1}, {:.1}, {:.1}\nVy: {:+.1} m/s",
             backend::character_controller_label(),
             if state.grounded { "Grounded" } else { "Airborne" },
             transform.translation.x,
+            transform.translation.y,
             transform.translation.z,
+            state.velocity.y,
         )
     } else {
         "Character controller: unavailable".to_string()
