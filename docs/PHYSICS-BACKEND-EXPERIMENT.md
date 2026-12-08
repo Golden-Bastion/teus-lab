@@ -77,11 +77,24 @@ For each backend, record:
 
 Use the same device, ABI, graphics backend, shadow setting, and observation period. Repeat each run after a fresh process start. Do not infer Android runtime support from a successful CI build.
 
-## Character movement is a separate evaluation
+## Character-controller comparison
 
-This first pass compares the shared rigid-body and collider baseline. It is not yet a player-controller bake-off.
+The physics scene now includes a controllable capsule character so each backend's controller can be assessed on the same course. The avatar uses a 0.35 m radius and a 0.9 m straight capsule segment (1.6 m total height), starts at the same position, and uses the same nominal movement speed (3 m/s), jump speed (5.2 m/s), gravity (18 m/s²), and ground-snap distance (0.16 m).
 
-Rapier provides a built-in kinematic character controller. Avian provides a `MoveAndSlide` system parameter for implementing a custom controller, but does not ship a built-in character controller. A second experiment should compare equivalent movement behavior—grounding, slope limits, autostep, sliding, and collision response—before a backend is selected for TEUS player movement.
+Controls:
+
+- Desktop: WASD or arrow keys to move; Space to jump.
+- Touch: use the on-screen D-pad and Jump control.
+- Move from the starting area toward the ramp, low and high steps, and wall. Restart the experiment to restore the starting position.
+
+The backend implementations intentionally expose their different controller trade-offs rather than pretending the implementations are identical:
+
+- **Rapier:** uses its native kinematic character controller with sliding, a 35° maximum climb angle, 30° minimum slide angle, 0.16 m ground snap, and autostep up to 0.35 m high with 0.25 m minimum width. The low step is 0.25 m high and is within the configured autostep limit; the 0.5 m high step is above it.
+- **Avian:** uses its `MoveAndSlide` system parameter with custom ground detection, a 35° slope limit, gravity, jumping, and collision sliding. Avian does not provide a built-in character controller or a built-in autostep setting; this test does not implement custom step-up logic. The amount of application code required to build and maintain this behavior is part of the comparison.
+
+Both controllers derive movement and gravity from their backend's simulation delta. In particular, the Rapier test uses the same capped simulation delta as the Rapier timing telemetry. When Rapier's current variable timestep advances less simulation time than wall-clock time, the character will also travel more slowly in real time. This is deliberate: the test should reflect the actual simulation policy rather than compensate for it with real-time movement.
+
+Compare grounding stability, ramp traversal, the low and high steps, jumping, sliding along the wall, and recovery from landing. Record controller behavior separately from raw FPS and simulation-rate measurements. Do not treat the Rapier autostep advantage as evidence that Avian cannot support step-up; it would require custom implementation and a separate comparison.
 
 ## Decision criteria
 
@@ -96,6 +109,13 @@ Do not choose based on API preference alone. The eventual decision should accoun
 No performance or compatibility conclusion should be recorded until actual runtime measurements are available.
 
 
-## Initial manual observation (7 December 2026)
+## Manual load observation (8 December 2026)
 
-Both backend builds have been manually exercised without observed functional defects. Avian felt faster subjectively, but no timing data have been collected. Treat that impression as a question for matched-load measurement, not as a performance conclusion.
+The user tested both backends on the same target device:
+
+- Both averaged approximately 20–23 FPS with the initial course.
+- At the 128-body limit, both fell to approximately 17 FPS.
+- Avian maintained approximately 1.0× simulation rate.
+- Rapier fell to approximately 0.33× and recovered slightly as workload was removed. The slowdown was also visibly apparent in the simulation.
+
+The test device, OS, graphics API, and shadow-map setting were not recorded with this observation. These values are user-reported estimates, not automated benchmark results. The character-controller comparison has not yet been manually validated.
