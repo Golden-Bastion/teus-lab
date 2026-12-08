@@ -109,8 +109,16 @@ pub(crate) fn spawn_panel(commands: &mut Commands, include_physics: bool) {
             Node {
                 position_type: PositionType::Absolute,
                 right: Val::Px(12.0),
-                top: if include_physics { Val::Px(12.0) } else { Val::Auto },
-                bottom: if include_physics { Val::Auto } else { Val::Px(12.0) },
+                top: if include_physics {
+                    Val::Px(12.0)
+                } else {
+                    Val::Auto
+                },
+                bottom: if include_physics {
+                    Val::Auto
+                } else {
+                    Val::Px(12.0)
+                },
                 width: Val::Px(340.0),
                 max_height: if include_physics {
                     Val::Percent(58.0)
