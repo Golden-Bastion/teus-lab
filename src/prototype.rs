@@ -869,7 +869,7 @@ fn setup_spatial_character_controls(
             Node {
                 position_type: PositionType::Absolute,
                 right: Val::Px(16.0),
-                bottom: Val::Px(16.0),
+                bottom: Val::Px(124.0),
                 max_width: Val::Px(220.0),
                 padding: UiRect::all(Val::Px(8.0)),
                 ..default()
@@ -978,26 +978,25 @@ fn animate_spatial_character(
     mut visuals: Query<(&SpatialCharacterVisual, &mut Mesh3d)>,
 ) {
     let moving = input.direction.length_squared() > 0.001;
-    let frame_index = if moving {
-        ((time.elapsed_secs() / WALK_FRAME_DURATION_SECONDS).floor() as usize) % ATLAS_COLUMNS
-    } else {
-        0
-    };
-    let frames = if input.direction.x < -0.1 {
-        None
-    } else {
-        Some(())
-    };
+    let use_west_frames = input.direction.x < -0.1;
 
     for (visual, mut mesh) in &mut visuals {
-        let selected_frames = if frames.is_none() {
+        let selected_frames = if use_west_frames {
             &visual.west_frames
         } else {
             &visual.east_frames
         };
-        if let Some(frame) = selected_frames.get(frame_index) {
-            mesh.0 = frame.clone();
+        if selected_frames.is_empty() {
+            continue;
         }
+
+        let frame_index = if moving {
+            ((time.elapsed_secs() / WALK_FRAME_DURATION_SECONDS).floor() as usize)
+                % selected_frames.len()
+        } else {
+            0
+        };
+        mesh.0 = selected_frames[frame_index].clone();
     }
 }
 
