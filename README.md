@@ -26,7 +26,7 @@ The renderer remains an incremental foundation: multi-chunk streaming, authorita
 
 Its images are local copies under `data/assets/spatial/`; the image loader does not import TEUS code.
 
-The prototype uses one directional shadow-casting light, one cascade, a 24-world-unit maximum shadow distance, and a 1024 × 1024 Android / 2048 × 2048 desktop shadow map. The `no-shadow-maps` build feature remains available, and L toggles shadows at runtime when enabled.
+The prototype uses one directional shadow-casting light, one cascade, a 36-world-unit maximum shadow distance, and a 1024 × 1024 Android / 2048 × 2048 desktop shadow map. The `no-shadow-maps` build feature remains available, and L toggles shadows at runtime when enabled.
 
 The first Samsung Galaxy A12 test (PowerVR Rogue GE8320, Vulkan) reported GPU out-of-memory with shadows enabled; the same scene ran with `no-shadow-maps`. The failing allocation was not identified. Keep that build option until the revised scene is re-verified on the device.
 
