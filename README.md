@@ -62,7 +62,7 @@ Use the **Android APK** workflow's `workflow_dispatch` action to choose the ABI,
 
 ## CI and build caches
 
-Pull-request checks run only when Rust source, Cargo manifests/lockfiles/configuration, Rust toolchain files, or workflow files change. Documentation-only, artwork-only, and other non-code-only changes are ignored by automatic CI triggers. Main-branch changes use the same path filter for Rust Cache Warmup. Manual desktop and Android build workflows remain available through `workflow_dispatch`.
+Pull-request checks run only when Rust source, Cargo manifests/configuration, Rust toolchain files, or workflow files change. `Cargo.lock`-only changes are excluded because the cache-warmup workflow generates and commits lockfile updates itself. Documentation-only, artwork-only, and other non-code-only changes are ignored by automatic CI triggers. Main-branch changes use the same path filter for Rust Cache Warmup. Manual desktop and Android build workflows remain available through `workflow_dispatch`.
 
 When triggered, pull requests run formatting and Clippy checks. The formatting job applies `cargo fmt --all` and pushes a formatting commit to same-repository PR branches when needed; fork PR branches are not modified. Clippy checks the default build and both optional physics configurations:
 
