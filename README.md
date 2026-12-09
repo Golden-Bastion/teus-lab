@@ -22,13 +22,15 @@ The Bevy 0.20 spatial experiment is now a genuine 3D surface scene rather than a
 
 The height values are a smooth, deterministic lab placeholder used to exercise mesh topology, normals, lighting, and grounded placement. They do not reproduce TEUS macro-geography or read TEUS world/save data. Pixel-art character and prop planes remain presentation assets anchored to sampled terrain heights; they do not define collision geometry or gameplay footprints. The camera remains a flexible three-quarter orthographic starting point, not a locked isometric projection.
 
-The renderer remains an incremental foundation: multi-chunk streaming, authoritative world integration, Rapier terrain collision, player-controlled traversal, adaptive camera behavior, and measured device budgets are not yet implemented. See [the spatial renderer foundation](docs/SPATIAL-RENDERER.md) for the current boundary and next steps.
+With `physics-rapier` enabled, the spatial scene also uses the exact heightfield vertex/triangle data for a fixed Rapier terrain collider, adds simple collision proxies for the wall, table footprint, and tree trunk, and spawns a controllable capsule player. Use WASD or arrow keys and Space on desktop, or the on-screen D-pad and Jump control on touch devices. The controller uses Rapier's native kinematic character controller. Build with `--features physics-rapier` to enable spatial collision and controls; the default renderer-only build remains available.
+
+The renderer remains an incremental foundation: multi-chunk streaming, authoritative world integration, adaptive camera behavior, and measured device budgets are not yet implemented. See [the spatial renderer foundation](docs/SPATIAL-RENDERER.md) for the current boundary and next steps.
 
 Its images are local copies under `data/assets/spatial/`; the image loader does not import TEUS code.
 
 The prototype uses one directional shadow-casting light, one cascade, a 36-world-unit maximum shadow distance, and a 1024 × 1024 Android / 2048 × 2048 desktop shadow map. The `no-shadow-maps` build feature remains available, and L toggles shadows at runtime when enabled.
 
-The first Samsung Galaxy A12 test (PowerVR Rogue GE8320, Vulkan) reported GPU out-of-memory with shadows enabled; the same scene ran with `no-shadow-maps`. The failing allocation was not identified. Keep that build option until the revised scene is re-verified on the device.
+On 9 December 2026, the owner again reported a GPU out-of-memory crash when running the spatial renderer with shadows enabled on the target Android device. The failing allocation has not been isolated. The `no-shadow-maps` build option remains available; the revised collision-enabled scene still needs device-side comparison with shadows disabled and enabled.
 
 ### Physics course (Rapier)
 
