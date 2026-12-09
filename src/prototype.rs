@@ -23,7 +23,9 @@ use bevy::{
 };
 #[cfg(feature = "physics-rapier")]
 use bevy_rapier3d::{
-    control::{CharacterAutostep, KinematicCharacterController, KinematicCharacterControllerOutput},
+    control::{
+        CharacterAutostep, KinematicCharacterController, KinematicCharacterControllerOutput,
+    },
     dynamics::TransformInterpolation,
     geometry::TriMeshFlags,
     prelude::{CharacterLength, Collider, RigidBody},
@@ -1010,7 +1012,11 @@ fn update_spatial_character_status(
     let content = if let Ok((transform, movement)) = characters.single() {
         format!(
             "{} | {:.1}, {:.1}, {:.1}",
-            if movement.grounded { "Grounded" } else { "Airborne" },
+            if movement.grounded {
+                "Grounded"
+            } else {
+                "Airborne"
+            },
             transform.translation.x,
             transform.translation.y,
             transform.translation.z,
