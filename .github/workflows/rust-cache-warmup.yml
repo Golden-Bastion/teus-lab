@@ -95,8 +95,5 @@ jobs:
       - name: Run Clippy
         run: cargo clippy -- -D warnings
 
-      - name: Run Clippy with Avian
-        run: cargo clippy --features physics-avian -- -D warnings
-
       - name: Run Clippy with Rapier
         run: cargo clippy --features physics-rapier -- -D warnings
