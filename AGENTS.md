@@ -35,6 +35,7 @@ This repository is a standalone development and experimentation environment for 
 
 - Do not add automated tests or execute test suites locally or in GitHub Actions. Existing test code may remain in the repository, but do not expand or run it.
 - CI pull-request checks run formatting and Clippy. Keep Clippy scoped to the normal library and binary targets; do not use `--all-targets`, which also compiles test and benchmark targets.
+- Automatically triggered CI runs only for Rust source, Cargo manifests/lockfiles/configuration, Rust toolchain files, and workflow changes. Documentation, artwork, and other non-code-only changes do not consume CI minutes. Keep the push and pull-request path filters aligned.
 - Manual desktop and Android workflows build requested targets when explicitly dispatched; these builds are not substitutes for on-device runtime verification.
 - For same-repository pull requests, a dedicated formatting job runs `cargo fmt --all`, commits any resulting tracked-file changes to the PR source branch, and pushes with `SYNC_PUSH_TOKEN` so the PR synchronization event starts a fresh CI run against the formatted commit.
 - Fork pull requests are not modified by formatting automation.
