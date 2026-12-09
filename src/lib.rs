@@ -3,9 +3,6 @@ mod lab;
 mod physics_experiment;
 mod prototype;
 
-#[cfg(all(feature = "physics-avian", feature = "physics-rapier"))]
-compile_error!("Select only one physics backend: physics-avian or physics-rapier.");
-
 use bevy::image::ImagePlugin;
 use bevy::log::LogPlugin;
 use bevy::prelude::*;
