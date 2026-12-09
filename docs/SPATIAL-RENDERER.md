@@ -15,7 +15,7 @@ The intended result is a genuinely three-dimensional world with a flexible three
 - Smooth deterministic placeholder elevations so terrain shape, depth, normals, and lighting can be inspected without introducing a second geography implementation.
 - Existing pixel-art props and animated actor planes are positioned using the same placeholder height function, keeping their ground anchors on the terrain.
 - A three-quarter orthographic camera, directional light, bounded shadow cascade, nearest-neighbour image sampling, and a selectable no-shadow build remain in place.
-- With `physics-rapier`, the rendered heightfield and its collider are built from one shared geometry data set: 17 × 17 vertices and the same indexed triangles.
+- With `physics-rapier`, the rendered heightfield and its collider are built from one shared geometry data set: 17 × 17 vertices and the same indexed triangles. The Rapier terrain collider enables `FIX_INTERNAL_EDGES` to suppress false contact bumps along internal triangle edges.
 - Rapier fixed colliders represent the terrain, a wall block, the table's smaller gameplay footprint, and the tree trunk.
 - A controllable capsule player uses Rapier's native kinematic character controller, desktop keyboard input, and Android touch controls. The default build omits these physics components and controls.
 
