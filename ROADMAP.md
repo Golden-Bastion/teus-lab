@@ -21,9 +21,12 @@
 
 - [x] Replace the flat 8 × 8 tile-grid floor with a genuine 16 × 16 m 3D surface chunk, using the TEUS-aligned 17 × 17 one-metre heightfield mesh layout and sampled terrain anchors for existing pixel-art props/actors.
 - [x] Remove the superseded physics comparison backend and retain Rapier as the only optional physics implementation.
-- [ ] Add Rapier-backed collision from the spatial heightfield and representative structure geometry.
-- [ ] Add a player-controlled actor and validate grounded traversal across slopes, steps, and height changes.
+- [x] Add a Rapier fixed triangle-mesh collider from the same 17 × 17 heightfield geometry used by the renderer.
+- [x] Add fixed collision proxies for the wall, table footprint, and tree trunk.
+- [x] Add a controllable spatial capsule actor with Rapier's native character controller and desktop/touch inputs.
+- [ ] Verify grounding, obstacle collision, slopes, steps, jumping, and traversal on Android and desktop.
 - [ ] Establish camera follow/framing and adjacent-chunk continuity before implementing larger streaming windows.
+- [ ] Investigate the shadow-enabled Android GPU out-of-memory failure and profile the approximately 5 FPS physics-course observation.
 
 ## Next
 
@@ -34,7 +37,6 @@
 - [x] Combine device/GPU diagnostics, physics telemetry, and random-body controls in one scrollable top-right physics panel; keep navigation at the top-left.
 - [x] Use Bevy UI button press states for the on-screen character controls, with held movement and edge-triggered jumping.
 - [x] Configure Rapier's 60 Hz interpolated timestep and report actual executed physics steps, including catch-up substeps.
-- [ ] Verify Rapier character movement, ramp handling, low/high steps, jumping, and collision response on Android and desktop.
 - [ ] Verify selection persistence and experiment switching on Android.
 - [ ] Record representative Android runtime and performance observations for each experiment.
 
