@@ -1,35 +1,32 @@
-//! Optional, backend-specific collision and rigid-body test course.
+//! Optional Rapier-backed collision and rigid-body test course.
 //!
-//! Build with exactly one of `physics-avian` or `physics-rapier`. Course
-//! geometry and character movement settings are shared; controller APIs differ.
+//! Build with `physics-rapier` to enable the course; the default build remains
+//! a renderer-only baseline.
 
 use bevy::prelude::*;
 
-#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+#[cfg(feature = "physics-rapier")]
 use bevy::{
     input::{keyboard::KeyCode, InputSystems},
     ui::{Pressed, UiSystems},
 };
 
-#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+#[cfg(feature = "physics-rapier")]
 use bevy::{
     picking::hover::Hovered,
     ui_widgets::{observe, Activate, Button},
 };
 
-#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+#[cfg(feature = "physics-rapier")]
 use bevy::time::Real;
 
-#[cfg(feature = "physics-avian")]
-use bevy::time::Fixed;
-
-#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+#[cfg(feature = "physics-rapier")]
 use std::{collections::VecDeque, time::Instant};
 
-#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+#[cfg(feature = "physics-rapier")]
 use bevy::core_pipeline::tonemapping::Tonemapping;
 
-#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+#[cfg(feature = "physics-rapier")]
 use crate::{
     diagnostics::PhysicsTelemetryText,
     lab::{ExperimentEntity, LabScreen, LabUiEntity},
@@ -40,7 +37,7 @@ pub(crate) struct PhysicsExperimentPlugin;
 impl Plugin for PhysicsExperimentPlugin {
     fn build(&self, app: &mut App) {
         backend::install(app);
-        #[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+        #[cfg(feature = "physics-rapier")]
         app.init_resource::<PhysicsRuntimeMetrics>()
             .init_resource::<CharacterControlInput>()
             .add_systems(
@@ -73,7 +70,7 @@ impl Plugin for PhysicsExperimentPlugin {
     }
 }
 
-#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+#[cfg(feature = "physics-rapier")]
 #[derive(Resource, Default)]
 struct CharacterControlInput {
     direction: Vec2,
@@ -81,26 +78,26 @@ struct CharacterControlInput {
     jump_button_pressed: bool,
 }
 
-#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+#[cfg(feature = "physics-rapier")]
 #[derive(Component)]
 struct PhysicsTestCharacter;
 
-#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+#[cfg(feature = "physics-rapier")]
 #[derive(Component, Default)]
 struct CharacterMovementState {
     velocity: Vec3,
     grounded: bool,
 }
 
-#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+#[cfg(feature = "physics-rapier")]
 #[derive(Component)]
 struct CharacterMovementText;
 
-#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+#[cfg(feature = "physics-rapier")]
 #[derive(Component, Clone, Copy)]
 struct CharacterTouchButton(CharacterTouchAction);
 
-#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+#[cfg(feature = "physics-rapier")]
 #[derive(Clone, Copy)]
 enum CharacterTouchAction {
     Forward,
@@ -110,44 +107,42 @@ enum CharacterTouchAction {
     Jump,
 }
 
-#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+#[cfg(feature = "physics-rapier")]
 const CHARACTER_RADIUS: f32 = 0.35;
 
-#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+#[cfg(feature = "physics-rapier")]
 const CHARACTER_SEGMENT_LENGTH: f32 = 0.9;
 
-#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+#[cfg(feature = "physics-rapier")]
 const CHARACTER_MOVE_SPEED: f32 = 3.0;
 
-#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+#[cfg(feature = "physics-rapier")]
 const CHARACTER_JUMP_SPEED: f32 = 5.2;
 
-#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+#[cfg(feature = "physics-rapier")]
 const CHARACTER_GRAVITY: f32 = 18.0;
 
-#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+#[cfg(feature = "physics-rapier")]
 const CHARACTER_GROUND_PROBE_DISTANCE: f32 = 0.16;
-#[cfg(feature = "physics-avian")]
-const CHARACTER_GROUND_OFFSET: f32 = 0.01;
 
-#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+#[cfg(feature = "physics-rapier")]
 const CHARACTER_MAX_SLOPE_ANGLE: f32 = 35.0_f32.to_radians();
 
-#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+#[cfg(feature = "physics-rapier")]
 fn character_direction_from_keys(up: bool, down: bool, left: bool, right: bool) -> Vec2 {
     let horizontal = right as i8 - left as i8;
     let vertical = up as i8 - down as i8;
     Vec2::new(horizontal as f32, vertical as f32).clamp_length_max(1.0)
 }
 
-#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+#[cfg(feature = "physics-rapier")]
 const MOTION_PROBE_RADIUS: f32 = 0.35;
 
-#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+#[cfg(feature = "physics-rapier")]
 #[derive(Component)]
 struct PhysicsMotionProbe;
 
-#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+#[cfg(feature = "physics-rapier")]
 #[derive(Resource, Default)]
 struct PhysicsRuntimeMetrics {
     step_started: Option<Instant>,
@@ -162,15 +157,10 @@ struct PhysicsRuntimeMetrics {
     average_step_ms: f64,
 }
 
-#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+#[cfg(feature = "physics-rapier")]
 impl PhysicsRuntimeMetrics {
     fn begin_step(&mut self) {
         self.step_started = Some(Instant::now());
-    }
-
-    #[cfg(feature = "physics-avian")]
-    fn finish_step(&mut self, simulated_delta: Option<f64>) {
-        self.finish_steps(1, simulated_delta);
     }
 
     fn finish_steps(&mut self, step_count: u64, simulated_delta: Option<f64>) {
@@ -216,7 +206,7 @@ impl PhysicsRuntimeMetrics {
     }
 }
 
-#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+#[cfg(feature = "physics-rapier")]
 #[derive(Resource, Default)]
 struct PhysicsMotionObservation {
     started_at: Option<f64>,
@@ -226,7 +216,7 @@ struct PhysicsMotionObservation {
     next_ui_update: f64,
 }
 
-#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+#[cfg(feature = "physics-rapier")]
 fn update_physics_telemetry(
     real_time: Res<Time<Real>>,
     probe: Query<&Transform, With<PhysicsMotionProbe>>,
@@ -316,14 +306,14 @@ fn update_physics_telemetry(
     }
 }
 
-#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+#[cfg(feature = "physics-rapier")]
 const MAX_SPAWNED_OBJECTS: usize = 128;
 
-#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+#[cfg(feature = "physics-rapier")]
 #[derive(Component)]
 struct SpawnedPhysicsObject;
 
-#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+#[cfg(feature = "physics-rapier")]
 #[derive(Component)]
 struct SpawnedObjectCountText;
 
@@ -332,7 +322,7 @@ fn capsule_half_segment_length(segment_length: f32) -> f32 {
     segment_length * 0.5
 }
 
-#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+#[cfg(feature = "physics-rapier")]
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum SpawnedShape {
     Sphere { radius: f32 },
@@ -340,7 +330,7 @@ enum SpawnedShape {
     Capsule { radius: f32, segment_length: f32 },
 }
 
-#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+#[cfg(feature = "physics-rapier")]
 impl SpawnedShape {
     fn mesh(self, meshes: &mut Assets<Mesh>) -> Handle<Mesh> {
         match self {
@@ -358,7 +348,7 @@ impl SpawnedShape {
     }
 }
 
-#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+#[cfg(feature = "physics-rapier")]
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct PhysicsSpawnSpec {
     shape: SpawnedShape,
@@ -367,11 +357,11 @@ struct PhysicsSpawnSpec {
     restitution: f32,
 }
 
-#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+#[cfg(feature = "physics-rapier")]
 #[derive(Resource)]
 struct PhysicsSpawnRandom(u64);
 
-#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+#[cfg(feature = "physics-rapier")]
 impl Default for PhysicsSpawnRandom {
     fn default() -> Self {
         // A fixed seed makes the generated sequence repeatable across restarts
@@ -380,7 +370,7 @@ impl Default for PhysicsSpawnRandom {
     }
 }
 
-#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+#[cfg(feature = "physics-rapier")]
 impl PhysicsSpawnRandom {
     fn next_u64(&mut self) -> u64 {
         let mut value = self.0;
@@ -439,7 +429,7 @@ impl PhysicsSpawnRandom {
     }
 }
 
-#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+#[cfg(feature = "physics-rapier")]
 fn physics_camera_bundle() -> impl Bundle {
     (
         ExperimentEntity,
@@ -451,7 +441,7 @@ fn physics_camera_bundle() -> impl Bundle {
     )
 }
 
-#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+#[cfg(feature = "physics-rapier")]
 fn setup_course(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
@@ -552,7 +542,7 @@ fn setup_course(
     backend::spawn_motion_probe(&mut commands, &mut meshes, probe_material);
 }
 
-#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+#[cfg(feature = "physics-rapier")]
 fn setup_physics_controls(mut commands: Commands) {
     let panel_entity = crate::diagnostics::spawn_panel(&mut commands, true);
     commands.entity(panel_entity).with_children(|panel| {
@@ -660,7 +650,7 @@ fn setup_physics_controls(mut commands: Commands) {
     });
 }
 
-#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+#[cfg(feature = "physics-rapier")]
 fn setup_character_controls(mut commands: Commands, mut input: ResMut<CharacterControlInput>) {
     *input = CharacterControlInput::default();
 
@@ -795,7 +785,7 @@ fn setup_character_controls(mut commands: Commands, mut input: ResMut<CharacterC
         });
 }
 
-#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+#[cfg(feature = "physics-rapier")]
 fn update_character_control_input(
     keyboard: Res<ButtonInput<KeyCode>>,
     buttons: Query<(&CharacterTouchButton, Has<Pressed>)>,
@@ -830,7 +820,7 @@ fn update_character_control_input(
     input.jump_requested |= jump_just_pressed;
 }
 
-#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+#[cfg(feature = "physics-rapier")]
 fn update_character_movement_status(
     characters: Query<(&Transform, &CharacterMovementState), With<PhysicsTestCharacter>>,
     mut labels: Query<&mut Text, With<CharacterMovementText>>,
@@ -860,7 +850,7 @@ fn update_character_movement_status(
     }
 }
 
-#[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+#[cfg(feature = "physics-rapier")]
 fn update_spawned_object_count(
     objects: Query<(), With<SpawnedPhysicsObject>>,
     mut labels: Query<&mut Text, With<SpawnedObjectCountText>>,
@@ -873,336 +863,6 @@ fn update_spawned_object_count(
         if label.0 != content {
             label.0.clone_from(&content);
         }
-    }
-}
-
-#[cfg(feature = "physics-avian")]
-mod backend {
-    use super::*;
-    use avian3d::{
-        character_controller::prelude::*,
-        math::*,
-        prelude::*,
-        schedule::{Physics, PhysicsSchedule, PhysicsStepSystems},
-    };
-
-    pub(super) fn install(app: &mut App) {
-        app.add_plugins(PhysicsPlugins::default().with_length_unit(1.0))
-            .add_systems(
-                PhysicsSchedule,
-                (
-                    begin_physics_step.before(PhysicsStepSystems::First),
-                    finish_avian_physics_step.after(PhysicsStepSystems::Last),
-                ),
-            )
-            .add_systems(
-                FixedUpdate,
-                avian_character_movement.run_if(in_state(LabScreen::Physics)),
-            );
-    }
-
-    fn begin_physics_step(mut metrics: ResMut<PhysicsRuntimeMetrics>) {
-        metrics.begin_step();
-    }
-
-    fn finish_avian_physics_step(
-        mut metrics: ResMut<PhysicsRuntimeMetrics>,
-        physics_time: Res<Time<Physics>>,
-    ) {
-        metrics.finish_step(Some(physics_time.delta_secs_f64()));
-    }
-
-    pub(super) fn timestep_label() -> &'static str {
-        "Timestep: fixed (Avian)"
-    }
-
-    pub(super) fn character_controller_label() -> &'static str {
-        "Avian MoveAndSlide"
-    }
-
-    pub(super) fn spawn_character(
-        commands: &mut Commands,
-        meshes: &mut Assets<Mesh>,
-        material: Handle<StandardMaterial>,
-    ) {
-        commands.spawn((
-            ExperimentEntity,
-            PhysicsTestCharacter,
-            CharacterMovementState::default(),
-            Name::new("Avian character controller test"),
-            RigidBody::Kinematic,
-            CustomPositionIntegration,
-            Collider::capsule(CHARACTER_RADIUS, CHARACTER_SEGMENT_LENGTH),
-            Mesh3d(meshes.add(Capsule3d::new(CHARACTER_RADIUS, CHARACTER_SEGMENT_LENGTH))),
-            MeshMaterial3d(material),
-            Transform::from_xyz(-7.0, 0.85, -1.5),
-        ));
-    }
-
-    fn avian_character_movement(
-        mut input: ResMut<CharacterControlInput>,
-        time: Res<Time<Fixed>>,
-        mut characters: Query<
-            (
-                Entity,
-                &Collider,
-                &mut Transform,
-                &mut CharacterMovementState,
-            ),
-            With<PhysicsTestCharacter>,
-        >,
-        move_and_slide: MoveAndSlide,
-    ) {
-        let Ok((entity, collider, mut transform, mut state)) = characters.single_mut() else {
-            return;
-        };
-
-        let up = Vec3::Y;
-        let ground_hit = move_and_slide.spatial_query.cast_shape(
-            collider,
-            transform.translation.real(),
-            transform.rotation,
-            Dir3::NEG_Y,
-            &ShapeCastConfig::from_max_distance(CHARACTER_GROUND_PROBE_DISTANCE),
-            &SpatialQueryFilter::from_excluded_entities([entity]),
-        );
-        state.grounded = ground_hit.is_some_and(|hit| {
-            let normal = transform.rotation * hit.normal1;
-            let walkable = up.angle_between(normal) <= CHARACTER_MAX_SLOPE_ANGLE;
-            if walkable {
-                let snap_distance = (hit.distance - CHARACTER_GROUND_OFFSET).max(0.0);
-                transform.translation.y -= snap_distance;
-            }
-            walkable
-        });
-
-        if state.grounded && state.velocity.y < 0.0 {
-            state.velocity.y = 0.0;
-        } else if !state.grounded {
-            state.velocity.y -= CHARACTER_GRAVITY * time.delta_secs();
-        }
-
-        if input.jump_requested {
-            if state.grounded {
-                state.velocity.y = CHARACTER_JUMP_SPEED;
-                state.grounded = false;
-            }
-            input.jump_requested = false;
-        }
-
-        state.velocity.x = input.direction.x * CHARACTER_MOVE_SPEED;
-        state.velocity.z = -input.direction.y * CHARACTER_MOVE_SPEED;
-
-        let mut hit_ground = false;
-        let mut hit_ground_or_ceiling = false;
-        let MoveAndSlideOutput {
-            position: new_position,
-            projected_velocity,
-        } = move_and_slide.move_and_slide(
-            collider,
-            transform.translation.real(),
-            transform.rotation,
-            state.velocity.real(),
-            time.delta(),
-            &MoveAndSlideConfig::default(),
-            &SpatialQueryFilter::from_excluded_entities([entity]),
-            |hit| {
-                let normal = **hit.normal;
-                let angle = up.angle_between(normal);
-                let is_ground = angle <= CHARACTER_MAX_SLOPE_ANGLE;
-                let is_ceiling = angle >= std::f32::consts::PI - CHARACTER_MAX_SLOPE_ANGLE;
-
-                let [horizontal_component, vertical_component] =
-                    split_into_components(state.velocity, up);
-                let horizontal_decomposition =
-                    decompose_hit_velocity(horizontal_component, *hit.normal, up);
-                let decomposition = decompose_hit_velocity(*hit.velocity, *hit.normal, up);
-
-                let slipping_intent = up.dot(horizontal_decomposition.vertical_tangent) < -0.001;
-                let slipping = up.dot(decomposition.vertical_tangent) < -0.001;
-                let climbing_intent = up.dot(vertical_component) > 0.0;
-                let climbing = up.dot(decomposition.vertical_tangent) > 0.0;
-
-                let reject_vertical_tangent = (!is_ground && climbing && !climbing_intent)
-                    || (is_ground && slipping && !slipping_intent);
-                let projected = if reject_vertical_tangent {
-                    decomposition.horizontal_tangent + decomposition.normal_part
-                } else {
-                    decomposition.horizontal_tangent
-                        + decomposition.vertical_tangent
-                        + decomposition.normal_part
-                };
-
-                *hit.velocity = projected;
-                hit_ground |= is_ground;
-                hit_ground_or_ceiling |= is_ground || is_ceiling;
-                MoveAndSlideHitResponse::Accept
-            },
-        );
-
-        transform.translation = new_position.f32();
-        if hit_ground_or_ceiling {
-            let velocity_along_up = state.velocity.dot(up);
-            let new_velocity_along_up = projected_velocity.dot(up);
-            state.velocity += (new_velocity_along_up - velocity_along_up) * up;
-        }
-        state.grounded |= hit_ground;
-    }
-
-    struct VelocityDecomposition {
-        normal_part: Vec3,
-        horizontal_tangent: Vec3,
-        vertical_tangent: Vec3,
-    }
-
-    fn decompose_hit_velocity(velocity: Vec3, normal: Dir3, up: Vec3) -> VelocityDecomposition {
-        let normal_part = normal * normal.dot(velocity);
-        let tangent_part = velocity - normal_part;
-        let horizontal_tangent_dir = normal.cross(up).normalize_or_zero();
-        let horizontal_tangent = tangent_part.dot(horizontal_tangent_dir) * horizontal_tangent_dir;
-        let vertical_tangent = tangent_part - horizontal_tangent;
-
-        VelocityDecomposition {
-            normal_part,
-            horizontal_tangent,
-            vertical_tangent,
-        }
-    }
-
-    fn split_into_components(velocity: Vec3, up: Vec3) -> [Vec3; 2] {
-        let vertical = up * velocity.dot(up);
-        [velocity - vertical, vertical]
-    }
-
-    pub(super) fn spawn_colliders(
-        commands: &mut Commands,
-        meshes: &mut Assets<Mesh>,
-        dynamic_material: Handle<StandardMaterial>,
-    ) {
-        commands.spawn((
-            ExperimentEntity,
-            Name::new("Physics floor collider"),
-            RigidBody::Static,
-            Collider::cuboid(18.0, 0.16, 18.0),
-            Transform::from_xyz(0.0, -0.08, 0.0),
-        ));
-        commands.spawn((
-            ExperimentEntity,
-            Name::new("Physics ramp collider"),
-            RigidBody::Static,
-            Collider::cuboid(3.0, 0.25, 2.0),
-            Transform::from_xyz(-3.0, 0.32, -1.5)
-                .with_rotation(Quat::from_rotation_z(-20.0_f32.to_radians())),
-        ));
-        commands.spawn((
-            ExperimentEntity,
-            Name::new("Physics steep-ramp collider"),
-            RigidBody::Static,
-            Collider::cuboid(3.0, 0.25, 2.0),
-            Transform::from_xyz(5.0, 0.87, -1.5)
-                .with_rotation(Quat::from_rotation_z(40.0_f32.to_radians())),
-        ));
-        commands.spawn((
-            ExperimentEntity,
-            Name::new("Physics low-step collider"),
-            RigidBody::Static,
-            Collider::cuboid(0.6, 0.25, 1.2),
-            Transform::from_xyz(2.0, 0.125, -1.5),
-        ));
-        commands.spawn((
-            ExperimentEntity,
-            Name::new("Physics high-step collider"),
-            RigidBody::Static,
-            Collider::cuboid(0.6, 0.5, 1.2),
-            Transform::from_xyz(2.8, 0.25, -1.5),
-        ));
-        commands.spawn((
-            ExperimentEntity,
-            Name::new("Physics wall collider"),
-            RigidBody::Static,
-            Collider::cuboid(0.25, 1.8, 4.0),
-            Transform::from_xyz(0.5, 0.9, 2.5),
-        ));
-
-        commands.spawn((
-            ExperimentEntity,
-            Name::new("Physics sphere body"),
-            RigidBody::Dynamic,
-            Mesh3d(meshes.add(Sphere::new(0.35))),
-            MeshMaterial3d(dynamic_material.clone()),
-            Collider::sphere(0.35),
-            Restitution::new(0.1),
-            Transform::from_xyz(-3.0, 3.0, -1.5),
-        ));
-        commands.spawn((
-            ExperimentEntity,
-            Name::new("Physics capsule body"),
-            RigidBody::Dynamic,
-            Mesh3d(meshes.add(Capsule3d::new(0.25, 0.6))),
-            MeshMaterial3d(dynamic_material.clone()),
-            Collider::capsule(0.25, 0.6),
-            Restitution::new(0.1),
-            Transform::from_xyz(0.0, 3.5, 2.5),
-        ));
-        commands.spawn((
-            ExperimentEntity,
-            Name::new("Physics box body"),
-            RigidBody::Dynamic,
-            Mesh3d(meshes.add(Cuboid::new(0.6, 0.6, 0.6))),
-            MeshMaterial3d(dynamic_material),
-            Collider::cuboid(0.6, 0.6, 0.6),
-            Restitution::new(0.1),
-            Transform::from_xyz(3.0, 4.0, -1.5),
-        ));
-    }
-
-    pub(super) fn spawn_motion_probe(
-        commands: &mut Commands,
-        meshes: &mut Assets<Mesh>,
-        material: Handle<StandardMaterial>,
-    ) {
-        commands.spawn((
-            ExperimentEntity,
-            PhysicsMotionProbe,
-            Name::new("Physics timing probe"),
-            RigidBody::Dynamic,
-            Mesh3d(meshes.add(Sphere::new(MOTION_PROBE_RADIUS))),
-            MeshMaterial3d(material),
-            Collider::sphere(MOTION_PROBE_RADIUS),
-            Restitution::new(0.0),
-            Transform::from_xyz(8.0, 8.0, 8.0),
-        ));
-    }
-
-    pub(super) fn spawn_dynamic_body(
-        commands: &mut Commands,
-        mesh: Handle<Mesh>,
-        material: Handle<StandardMaterial>,
-        spec: PhysicsSpawnSpec,
-    ) {
-        let collider = match spec.shape {
-            SpawnedShape::Sphere { radius } => Collider::sphere(radius),
-            SpawnedShape::Cuboid { half_extents } => Collider::cuboid(
-                half_extents.x * 2.0,
-                half_extents.y * 2.0,
-                half_extents.z * 2.0,
-            ),
-            SpawnedShape::Capsule {
-                radius,
-                segment_length,
-            } => Collider::capsule(radius, segment_length),
-        };
-        commands.spawn((
-            ExperimentEntity,
-            SpawnedPhysicsObject,
-            Name::new("Random physics test body"),
-            RigidBody::Dynamic,
-            Mesh3d(mesh),
-            MeshMaterial3d(material),
-            collider,
-            Restitution::new(spec.restitution),
-            Transform::from_translation(spec.position),
-        ));
     }
 }
 
@@ -1500,7 +1160,7 @@ mod backend {
     }
 }
 
-#[cfg(all(test, any(feature = "physics-avian", feature = "physics-rapier")))]
+#[cfg(all(test, feature = "physics-rapier"))]
 mod tests {
     use super::*;
 
@@ -1649,7 +1309,7 @@ mod tests {
     }
 }
 
-#[cfg(not(any(feature = "physics-avian", feature = "physics-rapier")))]
+#[cfg(not(feature = "physics-rapier"))]
 mod backend {
     use bevy::prelude::App;
 
