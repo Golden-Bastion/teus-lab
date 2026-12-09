@@ -42,7 +42,6 @@ on:
         type: choice
         options:
           - none
-          - avian
           - rapier
 
 concurrency:
@@ -140,9 +139,6 @@ jobs:
       - name: Run Clippy
         run: cargo clippy -- -D warnings
 
-      - name: Run Clippy with Avian
-        run: cargo clippy --features physics-avian -- -D warnings
-
       - name: Run Clippy with Rapier
         run: cargo clippy --features physics-rapier -- -D warnings
 
@@ -192,7 +188,7 @@ jobs:
           fi
           case "$PHYSICS_BACKEND" in
             none) ;;
-            avian|rapier) features+=("physics-$PHYSICS_BACKEND") ;;
+            rapier) features+=(physics-rapier) ;;
             *) echo "Unsupported physics backend: $PHYSICS_BACKEND"; exit 1 ;;
           esac
           if (("${#features[@]}" > 0)); then
