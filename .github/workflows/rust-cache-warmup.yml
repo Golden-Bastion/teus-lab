@@ -14,20 +14,71 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: teus-lab-rust-cache-warmup-${{ github.ref }}
+  group: teus-lab-rust-cache-warmup-${{ github.ref }}-${{ contains(github.event.head_commit.message, '[lockfile-sync]') && 'lockfile-sync' || 'source' }}
   cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
+  sync-lockfile:
+    name: Sync Cargo.lock
+    if: github.ref == 'refs/heads/main' && !contains(github.event.head_commit.message, '[lockfile-sync]')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          token: ${{ secrets.SYNC_PUSH_TOKEN || github.token }}
+
+      - name: Set up Rust
+        uses: actions-rust-lang/setup-rust-toolchain@v1.17.0
+        with:
+          toolchain: stable
+          cache: false
+
+      - name: Resolve dependencies and update lockfile
+        run: cargo metadata --format-version 1 > /dev/null
+
+      - name: Commit updated lockfile
+        shell: bash
+        env:
+          PUSH_TOKEN: ${{ secrets.SYNC_PUSH_TOKEN }}
+        run: |
+          set -euo pipefail
+
+          if git diff --quiet -- Cargo.lock; then
+            echo "Cargo.lock is already up to date."
+            exit 0
+          fi
+
+          if [[ -z "$PUSH_TOKEN" ]]; then
+            echo "::error::SYNC_PUSH_TOKEN must be configured to commit Cargo.lock updates to main."
+            exit 1
+          fi
+
+          git config user.email "110196116+right-ward@users.noreply.github.com"
+          git config user.name "right-ward"
+          git add -- Cargo.lock
+          git commit -m "chore(lockfile): sync Cargo.lock [lockfile-sync]"
+          git push origin HEAD:main
+
   clippy:
     name: Warm Clippy Cache
+    needs: sync-lockfile
+    if: github.ref == 'refs/heads/main' && !contains(github.event.head_commit.message, '[lockfile-sync]')
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout
+      - name: Checkout updated main
         uses: actions/checkout@v7.0.1
+        with:
+          ref: main
 
       - name: Set up Rust
         uses: actions-rust-lang/setup-rust-toolchain@v1.17.0
