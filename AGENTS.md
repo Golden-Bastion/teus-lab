@@ -20,6 +20,11 @@ This repository is a standalone development and experimentation environment for 
 - Shared lab facilities belong in the shell, not duplicated across experiments. Suitable facilities include navigation, diagnostics, configuration, and performance observation.
 - Keep a known-good baseline and make optional experiment dependencies/features explicit.
 
+## Pull-request workflow
+
+- Assign every pull request to the project owner, GitHub user `right-ward`, unless the owner explicitly requests otherwise.
+- Keep pull-request bodies focused on change summary, design boundaries, and follow-up work. Do not add validation, CI, build-status, or similar operational-status sections unless explicitly requested.
+
 ## Experiments
 
 - Prefer one focused experiment or diagnostic axis per change.
