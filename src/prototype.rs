@@ -25,6 +25,7 @@ use bevy::{
 use bevy_rapier3d::{
     control::{CharacterAutostep, KinematicCharacterController, KinematicCharacterControllerOutput},
     dynamics::TransformInterpolation,
+    geometry::TriMeshFlags,
     prelude::{CharacterLength, Collider, RigidBody},
 };
 
@@ -291,9 +292,10 @@ fn setup(
         ExperimentEntity,
         Name::new("16 m test surface collision"),
         RigidBody::Fixed,
-        Collider::trimesh(
+        Collider::trimesh_with_flags(
             terrain_geometry.vertices.clone(),
             terrain_geometry.triangles.clone(),
+            TriMeshFlags::FIX_INTERNAL_EDGES,
         )
         .expect("The spatial test heightfield must form a valid Rapier triangle mesh"),
         Transform::default(),
