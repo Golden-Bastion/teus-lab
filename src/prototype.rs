@@ -31,9 +31,9 @@ use bevy_rapier3d::{
     prelude::{CharacterLength, Collider, RigidBody},
 };
 
-use crate::lab::{ExperimentEntity, LabScreen};
 #[cfg(feature = "physics-rapier")]
 use crate::lab::LabUiEntity;
+use crate::lab::{ExperimentEntity, LabScreen};
 
 const CHUNK_SIZE_METRES: usize = 16;
 const HEIGHTFIELD_SAMPLES_PER_AXIS: usize = CHUNK_SIZE_METRES + 1;
