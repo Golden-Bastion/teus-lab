@@ -140,11 +140,11 @@ fn setup_home(mut commands: Commands, last: Res<LastExperiment>) {
                 TextColor(Color::srgb(0.55, 0.58, 0.61)),
             ));
             spawn_choice(root, "Spatial renderer", LabScreen::SpatialRenderer);
-            #[cfg(any(feature = "physics-avian", feature = "physics-rapier"))]
+            #[cfg(feature = "physics-rapier")]
             spawn_choice(root, physics_label(), LabScreen::Physics);
-            #[cfg(not(any(feature = "physics-avian", feature = "physics-rapier")))]
+            #[cfg(not(feature = "physics-rapier"))]
             root.spawn((
-                Text::new("Physics comparison: build with physics-avian or physics-rapier"),
+                Text::new("Physics course: build with physics-rapier"),
                 TextFont {
                     font_size: FontSize::Px(14.0),
                     ..default()
@@ -190,14 +190,9 @@ fn spawn_choice(parent: &mut ChildSpawnerCommands, label: &str, screen: LabScree
         });
 }
 
-#[cfg(feature = "physics-avian")]
+#[cfg(feature = "physics-rapier")]
 fn physics_label() -> &'static str {
-    "Physics comparison (Avian)"
-}
-
-#[cfg(all(not(feature = "physics-avian"), feature = "physics-rapier"))]
-fn physics_label() -> &'static str {
-    "Physics comparison (Rapier)"
+    "Physics course (Rapier)"
 }
 
 fn remember_active(screen: Res<State<LabScreen>>, mut active: ResMut<ActiveExperiment>) {
