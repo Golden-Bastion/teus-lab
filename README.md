@@ -62,7 +62,9 @@ Use the **Android APK** workflow's `workflow_dispatch` action to choose the ABI,
 
 ## CI and build caches
 
-Pull requests targeting `main` run formatting and Clippy checks. The formatting job applies `cargo fmt --all` and pushes a formatting commit to same-repository PR branches when needed; fork PR branches are not modified. Clippy checks the default build and both optional physics configurations:
+Pull-request checks run only when Rust source, Cargo manifests/configuration, Rust toolchain files, or workflow files change. `Cargo.lock`-only changes are excluded because the cache-warmup workflow generates and commits lockfile updates itself. Documentation-only, artwork-only, and other non-code-only changes are ignored by automatic CI triggers. Main-branch changes use the same path filter for Rust Cache Warmup. Manual desktop and Android build workflows remain available through `workflow_dispatch`.
+
+When triggered, pull requests run formatting and Clippy checks. The formatting job applies `cargo fmt --all` and pushes a formatting commit to same-repository PR branches when needed; fork PR branches are not modified. Clippy checks the default build and both optional physics configurations:
 
 ```sh
 cargo clippy -- -D warnings
@@ -72,7 +74,7 @@ cargo clippy --features physics-rapier -- -D warnings
 
 Automated test suites are intentionally not run by the current CI configuration.
 
-Changes to Rust sources, Cargo configuration, or workflows on `main` trigger **Rust Cache Warmup**, which populates the shared Clippy dependency cache for all three configurations. PR Clippy jobs reuse that cache but still compile and analyze the current lab source. Manual desktop builds keep reusable Rust caches per target. Android builds keep reusable Rust caches per ABI, physics backend, and shadow-map configuration, as well as cached Android NDK and Gradle dependency state.
+Changes to Rust sources, Cargo configuration, or workflows on `main` trigger **Rust Cache Warmup**. Before warming the cache, it resolves the dependency graph with `cargo metadata` and commits any resulting `Cargo.lock` update to `main` using the project's `SYNC_PUSH_TOKEN` and the owner's GitHub identity. The generated lockfile commit does not start a second warm-up run. The workflow then checks out the updated `main` and populates the shared Clippy dependency cache for all three configurations. PR Clippy jobs reuse that cache but still compile and analyze the current lab source. Manual desktop builds keep reusable Rust caches per target. Android builds keep reusable Rust caches per ABI, physics backend, and shadow-map configuration, as well as cached Android NDK and Gradle dependency state.
 
 Desktop and Android builds can also be dispatched manually through the **CI** and **Android APK** workflows. A successful CI build is not a substitute for runtime verification on representative hardware.
 

@@ -7,12 +7,18 @@ on:
       - "**/*.rs"
       - "build.rs"
       - "Cargo.toml"
-      - "Cargo.lock"
       - ".cargo/**"
       - "rust-toolchain*"
       - ".github/workflows/**"
   pull_request:
     branches: [main]
+    paths:
+      - "**/*.rs"
+      - "build.rs"
+      - "Cargo.toml"
+      - ".cargo/**"
+      - "rust-toolchain*"
+      - ".github/workflows/**"
   workflow_dispatch:
     inputs:
       target:
