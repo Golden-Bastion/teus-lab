@@ -15,32 +15,36 @@ The intended result is a genuinely three-dimensional world with a flexible three
 - Smooth deterministic placeholder elevations so terrain shape, depth, normals, and lighting can be inspected without introducing a second geography implementation.
 - Existing pixel-art props and animated actor planes are positioned using the same placeholder height function, keeping their ground anchors on the terrain.
 - A three-quarter orthographic camera, directional light, bounded shadow cascade, nearest-neighbour image sampling, and a selectable no-shadow build remain in place.
+- With `physics-rapier`, the rendered heightfield and its collider are built from one shared geometry data set: 17 × 17 vertices and the same indexed triangles. The Rapier terrain collider enables `FIX_INTERNAL_EDGES` to suppress false contact bumps along internal triangle edges.
+- Rapier fixed colliders represent the terrain, a wall block, the table's smaller gameplay footprint, and the tree trunk.
+- A controllable capsule player uses Rapier's native kinematic character controller, desktop keyboard input, and Android touch controls. The default build omits these physics components and controls.
 
 ## Deliberate boundaries
 
 The sample terrain is synthetic lab data. It does not call TEUS's procedural macro-geography, use its persistent world model, or read its save data. This keeps the Lab standalone and allows renderer behavior to be exercised independently of game simulation.
 
-A rendered sprite's dimensions and visible bounds remain presentation details. The terrain mesh is not yet a collision source, and actor visual placement does not establish movement, navigation, interaction reach, or authoritative global positions.
+A rendered sprite's dimensions and visible bounds remain presentation details. The table collider deliberately represents a smaller gameplay footprint than its wide sprite. The test heightfield remains synthetic and is not a collision or geography authority for TEUS itself.
+
+The spatial player currently exercises local controller motion only. It is not connected to TEUS's authoritative global millimetre positions, actor capabilities, navigation, interaction reach, or world persistence.
 
 This increment does not yet implement:
 
-- Rapier collision from terrain or structure geometry.
-- Player-controlled 3D traversal or actor capabilities.
 - Camera follow, zoom, rotation, or room-aware framing.
-- Multiple chunk residency, origin rebasing, or predictive streaming.
+- Continuous terrain traversal across adjacent chunks.
+- Multi-chunk residency, local-origin rebasing, and predictive streaming.
 - Authored indoor/underground geometry, destructible structures, or water volumes.
 - Integration with TEUS runtime data or the production game renderer.
 - Representative Android performance, memory, or thermal measurements.
 
+## Device observations
+
+On 9 December 2026, the owner reported that the shadow-enabled spatial renderer crashed on the target Android device with a GPU out-of-memory failure. In the same testing period, the physics course remained launchable but averaged approximately 5 FPS. No GPU allocation breakdown or CPU/GPU profile was captured, so neither observation is attributed to one specific renderer or physics subsystem.
+
 ## Next technical sequence
 
-1. Add Rapier-backed collision for the generated surface and representative modular geometry; keep the physics integration behind the optional `physics-rapier` feature.
-2. Add a controllable spatial actor using the selected physics backend, then validate grounding, slopes, steps, jumping, and terrain transitions.
-3. Establish camera movement and framing around actual traversable geometry without locking every environment to a rigid isometric grid.
+1. Investigate the Android shadow-map memory failure and establish a viable mobile shadow configuration without increasing the current GPU budget.
+2. Profile the approximately 5 FPS physics-course result on the target device, separating render cost from Rapier step cost before increasing scene complexity.
+3. Establish camera movement and framing around traversable geometry without locking every environment to a rigid isometric grid.
 4. Replace the single-chunk placeholder with deterministic adjacent chunk sampling and bounded geometry residency, preserving shared edges and explicit local origins.
 5. Exercise the renderer with modular character layers and representative environment assets while measuring CPU/GPU/memory use on desktop and Android.
 6. Only after these contracts are proven, decide what can be adapted into TEUS. Do not copy Lab code into TEUS automatically.
-
-## Validation status
-
-The Lab code and scene have not yet been built or run as part of this change. CI formatting and Clippy are the repository's automated checks. The project owner remains responsible for APK installation, runtime inspection, graphics-backend observations, and representative hardware profiling. A successful build alone will not establish Android runtime support or production readiness.

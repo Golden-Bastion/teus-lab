@@ -14,6 +14,25 @@ use bevy::light::{CascadeShadowConfig, CascadeShadowConfigBuilder, DirectionalLi
 use bevy::mesh::{Indices, PrimitiveTopology};
 use bevy::prelude::*;
 
+#[cfg(feature = "physics-rapier")]
+use bevy::{
+    input::{keyboard::KeyCode, InputSystems},
+    picking::hover::Hovered,
+    ui::{Pressed, UiSystems},
+    ui_widgets::Button,
+};
+#[cfg(feature = "physics-rapier")]
+use bevy_rapier3d::{
+    control::{
+        CharacterAutostep, KinematicCharacterController, KinematicCharacterControllerOutput,
+    },
+    dynamics::TransformInterpolation,
+    geometry::TriMeshFlags,
+    prelude::{CharacterLength, Collider, RigidBody},
+};
+
+#[cfg(feature = "physics-rapier")]
+use crate::lab::LabUiEntity;
 use crate::lab::{ExperimentEntity, LabScreen};
 
 const CHUNK_SIZE_METRES: usize = 16;
@@ -30,14 +49,74 @@ const SHADOW_MAP_RESOLUTION: usize = 1_024;
 const SHADOW_MAP_RESOLUTION: usize = 2_048;
 const SHADOW_CASCADE_COUNT: usize = 1;
 const SHADOW_MAX_DISTANCE: f32 = 36.0;
+#[cfg(feature = "physics-rapier")]
+const SPATIAL_CHARACTER_RADIUS: f32 = 0.28;
+#[cfg(feature = "physics-rapier")]
+const SPATIAL_CHARACTER_SEGMENT_LENGTH: f32 = 0.66;
+#[cfg(feature = "physics-rapier")]
+const SPATIAL_CHARACTER_HALF_HEIGHT: f32 =
+    SPATIAL_CHARACTER_RADIUS + SPATIAL_CHARACTER_SEGMENT_LENGTH * 0.5;
+#[cfg(feature = "physics-rapier")]
+const SPATIAL_CHARACTER_MOVE_SPEED: f32 = 3.0;
+#[cfg(feature = "physics-rapier")]
+const SPATIAL_CHARACTER_JUMP_SPEED: f32 = 5.2;
+#[cfg(feature = "physics-rapier")]
+const SPATIAL_CHARACTER_GRAVITY: f32 = 18.0;
+#[cfg(feature = "physics-rapier")]
+const SPATIAL_CHARACTER_MAX_SLOPE_ANGLE: f32 = 35.0_f32.to_radians();
 
 #[derive(Component)]
 struct AnimatedActor {
-    frames: Vec<Handle<Mesh>>,
+    east_frames: Vec<Handle<Mesh>>,
+    west_frames: Vec<Handle<Mesh>>,
     start: Vec2,
     end: Vec2,
     phase: f32,
 }
+
+#[cfg(feature = "physics-rapier")]
+#[derive(Component)]
+struct SpatialCharacter;
+
+#[cfg(feature = "physics-rapier")]
+#[derive(Component, Default)]
+struct SpatialCharacterMovement {
+    velocity: Vec3,
+    grounded: bool,
+}
+
+#[cfg(feature = "physics-rapier")]
+#[derive(Component)]
+struct SpatialCharacterVisual {
+    east_frames: Vec<Handle<Mesh>>,
+    west_frames: Vec<Handle<Mesh>>,
+}
+
+#[cfg(feature = "physics-rapier")]
+#[derive(Component, Clone, Copy)]
+struct SpatialTouchButton(SpatialTouchAction);
+
+#[cfg(feature = "physics-rapier")]
+#[derive(Clone, Copy)]
+enum SpatialTouchAction {
+    Forward,
+    Backward,
+    Left,
+    Right,
+    Jump,
+}
+
+#[cfg(feature = "physics-rapier")]
+#[derive(Resource, Default)]
+struct SpatialCharacterInput {
+    direction: Vec2,
+    jump_requested: bool,
+    jump_button_pressed: bool,
+}
+
+#[cfg(feature = "physics-rapier")]
+#[derive(Component)]
+struct SpatialCharacterStatusText;
 
 #[derive(Component)]
 struct ShadowToggleLight;
@@ -54,6 +133,29 @@ impl Plugin for SpatialRendererPlugin {
             Update,
             (animate_actors, toggle_shadow_maps).run_if(in_state(LabScreen::SpatialRenderer)),
         );
+
+        #[cfg(feature = "physics-rapier")]
+        app.init_resource::<SpatialCharacterInput>()
+            .add_systems(
+                OnEnter(LabScreen::SpatialRenderer),
+                setup_spatial_character_controls,
+            )
+            .add_systems(
+                PreUpdate,
+                update_spatial_character_input
+                    .after(InputSystems)
+                    .after(UiSystems::Focus)
+                    .run_if(in_state(LabScreen::SpatialRenderer)),
+            )
+            .add_systems(
+                Update,
+                (
+                    move_spatial_character,
+                    animate_spatial_character,
+                    update_spatial_character_status,
+                )
+                    .run_if(in_state(LabScreen::SpatialRenderer)),
+            );
     }
 }
 
@@ -175,6 +277,7 @@ fn setup(
     // This is a true 3D 16 m surface chunk with the same 17 x 17, one-metre
     // vertex layout used by TEUS's current heightfield contract. The sampled
     // heights below are a deterministic lab placeholder, not TEUS geography.
+    let terrain_geometry = test_heightfield_geometry();
     let terrain_material = materials.add(StandardMaterial {
         base_color: Color::srgb(0.37, 0.35, 0.27),
         perceptual_roughness: 1.0,
@@ -184,8 +287,21 @@ fn setup(
     commands.spawn((
         ExperimentEntity,
         Name::new("16 m test surface chunk"),
-        Mesh3d(meshes.add(build_test_heightfield())),
+        Mesh3d(meshes.add(build_test_heightfield(&terrain_geometry))),
         MeshMaterial3d(terrain_material),
+        Transform::default(),
+    ));
+    #[cfg(feature = "physics-rapier")]
+    commands.spawn((
+        ExperimentEntity,
+        Name::new("16 m test surface collision"),
+        RigidBody::Fixed,
+        Collider::trimesh_with_flags(
+            terrain_geometry.vertices.clone(),
+            terrain_geometry.triangles.clone(),
+            TriMeshFlags::FIX_INTERNAL_EDGES,
+        )
+        .expect("The spatial test heightfield must form a valid Rapier triangle mesh"),
         Transform::default(),
     ));
 
@@ -193,6 +309,14 @@ fn setup(
     // pieces. The depth buffer, not hand-authored sprite Z values, resolves
     // which piece appears in front of an actor.
     let wall_ground = terrain_world_position(Vec2::new(10.5, 9.5));
+    #[cfg(feature = "physics-rapier")]
+    commands.spawn((
+        ExperimentEntity,
+        Name::new("Spatial wall collision"),
+        RigidBody::Fixed,
+        Collider::cuboid(0.5, 0.625, 0.5),
+        Transform::from_translation(wall_ground + Vec3::Y * 0.625),
+    ));
     let wall_top_mesh = meshes.add(Plane3d::default().mesh().size(1.9, 1.4));
     commands.spawn((
         ExperimentEntity,
@@ -218,17 +342,36 @@ fn setup(
     // The table is a deliberately wide sprite over a smaller conceptual
     // footprint. Actors move through its ground position from both sides.
     let table_mesh = meshes.add(vertical_quad(Vec2::new(2.2, 1.45), full_texture_uvs()));
+    let table_ground = terrain_world_position(Vec2::new(5.4, 6.0));
     commands.spawn((
         ExperimentEntity,
         Mesh3d(table_mesh),
         MeshMaterial3d(table_material),
-        Transform::from_translation(terrain_world_position(Vec2::new(5.4, 6.0)))
-            .with_rotation(sprite_rotation),
+        Transform::from_translation(table_ground).with_rotation(sprite_rotation),
+    ));
+    // The collision footprint is intentionally smaller than the wide
+    // presentation plane, matching TEUS's separation of visual bounds and
+    // gameplay footprint.
+    #[cfg(feature = "physics-rapier")]
+    commands.spawn((
+        ExperimentEntity,
+        Name::new("Spatial table collision footprint"),
+        RigidBody::Fixed,
+        Collider::cuboid(0.5, 0.4, 0.35),
+        Transform::from_translation(table_ground + Vec3::Y * 0.4).with_rotation(sprite_rotation),
     ));
 
     // A simple canopy/trunk proxy exercises actual 3D geometry and shadows
     // alongside the existing sprite assets; it is not a production game asset.
     let tree_ground = terrain_world_position(Vec2::new(12.5, 4.0));
+    #[cfg(feature = "physics-rapier")]
+    commands.spawn((
+        ExperimentEntity,
+        Name::new("Spatial tree trunk collision"),
+        RigidBody::Fixed,
+        Collider::cuboid(0.11, 0.65, 0.11),
+        Transform::from_translation(tree_ground + Vec3::Y * 0.65),
+    ));
     let trunk_mesh = meshes.add(Cuboid::new(0.22, 1.3, 0.22));
     let trunk_material = materials.add(StandardMaterial {
         base_color: Color::srgb(0.23, 0.13, 0.08),
@@ -261,20 +404,8 @@ fn setup(
         Mesh3d(atlas_frames.east[0].clone()),
         MeshMaterial3d(player_material.clone()),
         AnimatedActor {
-            frames: atlas_frames.east,
-            start: Vec2::new(1.0, 1.0),
-            end: Vec2::new(15.0, 15.0),
-            phase: 0.0,
-        },
-        Transform::from_translation(terrain_world_position(Vec2::new(1.0, 1.0)))
-            .with_rotation(sprite_rotation),
-    ));
-    commands.spawn((
-        ExperimentEntity,
-        Mesh3d(atlas_frames.west[0].clone()),
-        MeshMaterial3d(player_material),
-        AnimatedActor {
-            frames: atlas_frames.west,
+            east_frames: atlas_frames.east.clone(),
+            west_frames: atlas_frames.west.clone(),
             start: Vec2::new(15.0, 1.0),
             end: Vec2::new(1.0, 15.0),
             phase: 0.37,
@@ -282,6 +413,15 @@ fn setup(
         Transform::from_translation(terrain_world_position(Vec2::new(15.0, 1.0)))
             .with_rotation(sprite_rotation),
     ));
+    #[cfg(feature = "physics-rapier")]
+    spawn_spatial_character(
+        &mut commands,
+        atlas_frames.east,
+        atlas_frames.west,
+        player_material,
+        terrain_world_position(Vec2::new(2.0, 2.0)),
+        sprite_rotation,
+    );
 
     info!(
         "Spatial renderer foundation: 16 m heightfield chunk (17 x 17 samples), pixel-art props and actors; L toggles directional-light shadow maps."
@@ -446,9 +586,16 @@ fn terrain_world_position(grid_position: Vec2) -> Vec3 {
     position
 }
 
-fn build_test_heightfield() -> Mesh {
+struct TestHeightfieldGeometry {
+    vertices: Vec<Vec3>,
+    normals: Vec<Vec3>,
+    uvs: Vec<[f32; 2]>,
+    triangles: Vec<[u32; 3]>,
+}
+
+fn test_heightfield_geometry() -> TestHeightfieldGeometry {
     let vertex_count = HEIGHTFIELD_SAMPLES_PER_AXIS * HEIGHTFIELD_SAMPLES_PER_AXIS;
-    let mut positions = Vec::with_capacity(vertex_count);
+    let mut vertices = Vec::with_capacity(vertex_count);
     let mut normals = Vec::with_capacity(vertex_count);
     let mut uvs = Vec::with_capacity(vertex_count);
 
@@ -463,12 +610,12 @@ fn build_test_heightfield() -> Mesh {
                 - test_terrain_height(sample_x, sample_z - 0.25);
             let normal = Vec3::new(-slope_x, 0.5, -slope_z).normalize();
 
-            positions.push([
+            vertices.push(Vec3::new(
                 sample_x - CHUNK_HALF_EXTENT,
                 height,
                 sample_z - CHUNK_HALF_EXTENT,
-            ]);
-            normals.push(normal.to_array());
+            ));
+            normals.push(normal);
             uvs.push([
                 sample_x / CHUNK_SIZE_METRES as f32,
                 sample_z / CHUNK_SIZE_METRES as f32,
@@ -476,7 +623,7 @@ fn build_test_heightfield() -> Mesh {
         }
     }
 
-    let mut indices = Vec::with_capacity(CHUNK_SIZE_METRES * CHUNK_SIZE_METRES * 6);
+    let mut triangles = Vec::with_capacity(CHUNK_SIZE_METRES * CHUNK_SIZE_METRES * 2);
     for z in 0..CHUNK_SIZE_METRES {
         for x in 0..CHUNK_SIZE_METRES {
             let top_left = (z * HEIGHTFIELD_SAMPLES_PER_AXIS + x) as u32;
@@ -486,25 +633,46 @@ fn build_test_heightfield() -> Mesh {
 
             // Both triangles wind toward +Y, so the terrain is a visible top
             // surface from the three-quarter camera.
-            indices.extend_from_slice(&[
-                top_left,
-                bottom_left,
-                top_right,
-                top_right,
-                bottom_left,
-                bottom_right,
+            triangles.extend_from_slice(&[
+                [top_left, bottom_left, top_right],
+                [top_right, bottom_left, bottom_right],
             ]);
         }
     }
 
+    TestHeightfieldGeometry {
+        vertices,
+        normals,
+        uvs,
+        triangles,
+    }
+}
+
+fn build_test_heightfield(geometry: &TestHeightfieldGeometry) -> Mesh {
     let mut mesh = Mesh::new(
         PrimitiveTopology::TriangleList,
         RenderAssetUsages::default(),
     );
-    mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, positions);
-    mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, normals);
-    mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, uvs);
-    mesh.insert_indices(Indices::U32(indices));
+    mesh.insert_attribute(
+        Mesh::ATTRIBUTE_POSITION,
+        geometry
+            .vertices
+            .iter()
+            .map(|position| position.to_array())
+            .collect::<Vec<_>>(),
+    );
+    mesh.insert_attribute(
+        Mesh::ATTRIBUTE_NORMAL,
+        geometry
+            .normals
+            .iter()
+            .map(|normal| normal.to_array())
+            .collect::<Vec<_>>(),
+    );
+    mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, geometry.uvs.clone());
+    mesh.insert_indices(Indices::U32(
+        geometry.triangles.iter().flatten().copied().collect(),
+    ));
     mesh
 }
 
@@ -527,9 +695,342 @@ fn animate_actors(
         let grid_position = actor.start.lerp(actor.end, path_progress);
         transform.translation = terrain_world_position(grid_position);
 
-        let animation_frame =
-            ((elapsed / WALK_FRAME_DURATION_SECONDS).floor() as usize) % actor.frames.len();
-        mesh.0 = actor.frames[animation_frame].clone();
+        let frames = if actor.end.x < actor.start.x {
+            &actor.west_frames
+        } else {
+            &actor.east_frames
+        };
+        if !frames.is_empty() {
+            let animation_frame =
+                ((elapsed / WALK_FRAME_DURATION_SECONDS).floor() as usize) % frames.len();
+            mesh.0 = frames[animation_frame].clone();
+        }
+    }
+}
+
+#[cfg(feature = "physics-rapier")]
+fn spawn_spatial_character(
+    commands: &mut Commands,
+    east_frames: Vec<Handle<Mesh>>,
+    west_frames: Vec<Handle<Mesh>>,
+    material: Handle<StandardMaterial>,
+    ground_position: Vec3,
+    sprite_rotation: Quat,
+) {
+    let character = commands
+        .spawn((
+            ExperimentEntity,
+            SpatialCharacter,
+            SpatialCharacterMovement::default(),
+            Name::new("Spatial player character"),
+            RigidBody::KinematicPositionBased,
+            TransformInterpolation::default(),
+            Collider::capsule_y(
+                SPATIAL_CHARACTER_SEGMENT_LENGTH * 0.5,
+                SPATIAL_CHARACTER_RADIUS,
+            ),
+            KinematicCharacterController {
+                up: Vec3::Y,
+                offset: CharacterLength::Absolute(0.01),
+                slide: true,
+                apply_impulse_to_dynamic_bodies: false,
+                autostep: Some(CharacterAutostep {
+                    max_height: CharacterLength::Absolute(0.35),
+                    min_width: CharacterLength::Absolute(0.25),
+                    include_dynamic_bodies: false,
+                }),
+                max_slope_climb_angle: SPATIAL_CHARACTER_MAX_SLOPE_ANGLE,
+                min_slope_slide_angle: 30.0_f32.to_radians(),
+                snap_to_ground: Some(CharacterLength::Absolute(0.16)),
+                ..default()
+            },
+            Transform::from_translation(
+                ground_position + Vec3::Y * (SPATIAL_CHARACTER_HALF_HEIGHT + 0.01),
+            ),
+        ))
+        .id();
+
+    commands.entity(character).with_children(|parent| {
+        parent.spawn((
+            Mesh3d(east_frames[0].clone()),
+            MeshMaterial3d(material),
+            SpatialCharacterVisual {
+                east_frames,
+                west_frames,
+            },
+            Transform::from_translation(Vec3::NEG_Y * SPATIAL_CHARACTER_HALF_HEIGHT)
+                .with_rotation(sprite_rotation),
+        ));
+    });
+}
+
+#[cfg(feature = "physics-rapier")]
+fn setup_spatial_character_controls(
+    mut commands: Commands,
+    mut input: ResMut<SpatialCharacterInput>,
+) {
+    *input = SpatialCharacterInput::default();
+
+    commands
+        .spawn((
+            Node {
+                position_type: PositionType::Absolute,
+                left: Val::Px(18.0),
+                bottom: Val::Px(18.0),
+                width: Val::Px(176.0),
+                height: Val::Px(176.0),
+                ..default()
+            },
+            LabUiEntity,
+        ))
+        .with_children(|controls| {
+            let buttons = [
+                (
+                    SpatialTouchAction::Forward,
+                    "W",
+                    Val::Px(60.0),
+                    Val::Px(0.0),
+                ),
+                (SpatialTouchAction::Left, "A", Val::Px(0.0), Val::Px(60.0)),
+                (
+                    SpatialTouchAction::Backward,
+                    "S",
+                    Val::Px(60.0),
+                    Val::Px(120.0),
+                ),
+                (
+                    SpatialTouchAction::Right,
+                    "D",
+                    Val::Px(120.0),
+                    Val::Px(60.0),
+                ),
+            ];
+
+            for (action, label, left, top) in buttons {
+                controls
+                    .spawn((
+                        Button,
+                        Hovered::default(),
+                        SpatialTouchButton(action),
+                        Node {
+                            position_type: PositionType::Absolute,
+                            left,
+                            top,
+                            width: Val::Px(56.0),
+                            height: Val::Px(56.0),
+                            justify_content: JustifyContent::Center,
+                            align_items: AlignItems::Center,
+                            ..default()
+                        },
+                        BackgroundColor(Color::srgba(0.12, 0.15, 0.19, 0.9)),
+                    ))
+                    .with_children(|button| {
+                        button.spawn((
+                            Text::new(label),
+                            TextFont {
+                                font_size: FontSize::Vh(2.0),
+                                ..default()
+                            },
+                            TextColor(Color::WHITE),
+                            Pickable::IGNORE,
+                        ));
+                    });
+            }
+        });
+
+    commands
+        .spawn((
+            Button,
+            Hovered::default(),
+            SpatialTouchButton(SpatialTouchAction::Jump),
+            Node {
+                position_type: PositionType::Absolute,
+                right: Val::Px(24.0),
+                bottom: Val::Px(34.0),
+                width: Val::Px(76.0),
+                height: Val::Px(76.0),
+                justify_content: JustifyContent::Center,
+                align_items: AlignItems::Center,
+                ..default()
+            },
+            BackgroundColor(Color::srgba(0.3, 0.14, 0.1, 0.92)),
+            LabUiEntity,
+        ))
+        .with_children(|button| {
+            button.spawn((
+                Text::new("JUMP"),
+                TextFont {
+                    font_size: FontSize::Vh(1.5),
+                    ..default()
+                },
+                TextColor(Color::WHITE),
+                Pickable::IGNORE,
+            ));
+        });
+
+    commands
+        .spawn((
+            Node {
+                position_type: PositionType::Absolute,
+                right: Val::Px(16.0),
+                bottom: Val::Px(124.0),
+                max_width: Val::Px(220.0),
+                padding: UiRect::all(Val::Px(8.0)),
+                ..default()
+            },
+            BackgroundColor(Color::srgba(0.025, 0.03, 0.04, 0.82)),
+            LabUiEntity,
+        ))
+        .with_children(|status| {
+            status.spawn((
+                Text::new("Move: WASD / arrows | Jump: Space"),
+                TextFont {
+                    font_size: FontSize::Vh(1.3),
+                    ..default()
+                },
+                TextColor(Color::srgb(0.86, 0.88, 0.9)),
+            ));
+            status.spawn((
+                Text::new("Spatial player: starting…"),
+                TextFont {
+                    font_size: FontSize::Vh(1.3),
+                    ..default()
+                },
+                TextColor(Color::srgb(0.86, 0.88, 0.9)),
+                SpatialCharacterStatusText,
+            ));
+        });
+}
+
+#[cfg(feature = "physics-rapier")]
+fn update_spatial_character_input(
+    keyboard: Res<ButtonInput<KeyCode>>,
+    buttons: Query<(&SpatialTouchButton, Has<Pressed>)>,
+    mut input: ResMut<SpatialCharacterInput>,
+) {
+    let right = keyboard.any_pressed([KeyCode::KeyD, KeyCode::ArrowRight]);
+    let left = keyboard.any_pressed([KeyCode::KeyA, KeyCode::ArrowLeft]);
+    let forward = keyboard.any_pressed([KeyCode::KeyW, KeyCode::ArrowUp]);
+    let backward = keyboard.any_pressed([KeyCode::KeyS, KeyCode::ArrowDown]);
+    let mut direction = Vec2::new(
+        (right as i8 - left as i8) as f32,
+        (forward as i8 - backward as i8) as f32,
+    );
+    let mut jump_button_pressed = false;
+
+    for (button, pressed) in &buttons {
+        if !pressed {
+            continue;
+        }
+
+        match button.0 {
+            SpatialTouchAction::Forward => direction += Vec2::Y,
+            SpatialTouchAction::Backward => direction += Vec2::NEG_Y,
+            SpatialTouchAction::Left => direction += Vec2::NEG_X,
+            SpatialTouchAction::Right => direction += Vec2::X,
+            SpatialTouchAction::Jump => jump_button_pressed = true,
+        }
+    }
+
+    let jump_just_pressed = keyboard.just_pressed(KeyCode::Space)
+        || (jump_button_pressed && !input.jump_button_pressed);
+    input.jump_button_pressed = jump_button_pressed;
+    input.direction = direction.clamp_length_max(1.0);
+    input.jump_requested |= jump_just_pressed;
+}
+
+#[cfg(feature = "physics-rapier")]
+fn move_spatial_character(
+    time: Res<Time>,
+    mut input: ResMut<SpatialCharacterInput>,
+    mut characters: Query<
+        (
+            &mut KinematicCharacterController,
+            &mut SpatialCharacterMovement,
+            Option<&KinematicCharacterControllerOutput>,
+        ),
+        With<SpatialCharacter>,
+    >,
+) {
+    let Ok((mut controller, mut state, output)) = characters.single_mut() else {
+        return;
+    };
+
+    let delta_seconds = time.delta_secs();
+    state.grounded = output.is_some_and(|output| output.grounded);
+    if state.grounded && state.velocity.y < 0.0 {
+        state.velocity.y = 0.0;
+    } else if !state.grounded {
+        state.velocity.y -= SPATIAL_CHARACTER_GRAVITY * delta_seconds;
+    }
+
+    if input.jump_requested {
+        if state.grounded {
+            state.velocity.y = SPATIAL_CHARACTER_JUMP_SPEED;
+            state.grounded = false;
+        }
+        input.jump_requested = false;
+    }
+
+    state.velocity.x = input.direction.x * SPATIAL_CHARACTER_MOVE_SPEED;
+    state.velocity.z = -input.direction.y * SPATIAL_CHARACTER_MOVE_SPEED;
+    controller.translation = Some(state.velocity * delta_seconds);
+}
+
+#[cfg(feature = "physics-rapier")]
+fn animate_spatial_character(
+    time: Res<Time>,
+    input: Res<SpatialCharacterInput>,
+    mut visuals: Query<(&SpatialCharacterVisual, &mut Mesh3d)>,
+) {
+    let moving = input.direction.length_squared() > 0.001;
+    let use_west_frames = input.direction.x < -0.1;
+
+    for (visual, mut mesh) in &mut visuals {
+        let selected_frames = if use_west_frames {
+            &visual.west_frames
+        } else {
+            &visual.east_frames
+        };
+        if selected_frames.is_empty() {
+            continue;
+        }
+
+        let frame_index = if moving {
+            ((time.elapsed_secs() / WALK_FRAME_DURATION_SECONDS).floor() as usize)
+                % selected_frames.len()
+        } else {
+            0
+        };
+        mesh.0 = selected_frames[frame_index].clone();
+    }
+}
+
+#[cfg(feature = "physics-rapier")]
+fn update_spatial_character_status(
+    characters: Query<(&Transform, &SpatialCharacterMovement), With<SpatialCharacter>>,
+    mut labels: Query<&mut Text, With<SpatialCharacterStatusText>>,
+) {
+    let content = if let Ok((transform, movement)) = characters.single() {
+        format!(
+            "{} | {:.1}, {:.1}, {:.1}",
+            if movement.grounded {
+                "Grounded"
+            } else {
+                "Airborne"
+            },
+            transform.translation.x,
+            transform.translation.y,
+            transform.translation.z,
+        )
+    } else {
+        "Spatial player: unavailable".to_string()
+    };
+
+    for mut label in &mut labels {
+        if label.0 != content {
+            label.0.clone_from(&content);
+        }
     }
 }
 

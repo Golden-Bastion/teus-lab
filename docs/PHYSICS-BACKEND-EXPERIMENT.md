@@ -22,6 +22,10 @@ It contains the fixed collision course, dynamic body load controls, frame/physic
 
 The course is a focused physics diagnostic. It does not yet provide the spatial renderer's terrain collider, streamed collision lifecycle, or the production actor movement system.
 
+## Latest Android observation
+
+On 9 December 2026, the owner reported that the physics course ran at approximately 5 average FPS on the target Android device. The same testing period also reproduced a GPU out-of-memory crash in the shadow-enabled spatial renderer. No profiler trace was available to separate rendering, shadow-map, and Rapier costs; the physics-course frame rate must not be attributed to Rapier alone.
+
 ## Boundaries
 
 - The default build remains renderer-only; the `physics-rapier` feature enables the course and physics plugin.
