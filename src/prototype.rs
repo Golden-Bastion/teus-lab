@@ -352,7 +352,7 @@ fn setup(
         Name::new("Spatial table collision footprint"),
         RigidBody::Fixed,
         Collider::cuboid(0.5, 0.4, 0.35),
-        Transform::from_translation(table_ground + Vec3::Y * 0.4),
+        Transform::from_translation(table_ground + Vec3::Y * 0.4).with_rotation(sprite_rotation),
     ));
 
     // A simple canopy/trunk proxy exercises actual 3D geometry and shadows
@@ -702,8 +702,6 @@ fn animate_actors(
     }
 }
 
-
-
 #[cfg(feature = "physics-rapier")]
 fn spawn_spatial_character(
     commands: &mut Commands,
@@ -904,11 +902,13 @@ fn update_spatial_character_input(
     buttons: Query<(&SpatialTouchButton, Has<Pressed>)>,
     mut input: ResMut<SpatialCharacterInput>,
 ) {
+    let right = keyboard.any_pressed([KeyCode::KeyD, KeyCode::ArrowRight]);
+    let left = keyboard.any_pressed([KeyCode::KeyA, KeyCode::ArrowLeft]);
+    let forward = keyboard.any_pressed([KeyCode::KeyW, KeyCode::ArrowUp]);
+    let backward = keyboard.any_pressed([KeyCode::KeyS, KeyCode::ArrowDown]);
     let mut direction = Vec2::new(
-        keyboard.any_pressed([KeyCode::KeyD, KeyCode::ArrowRight]) as i8 as f32
-            - keyboard.any_pressed([KeyCode::KeyA, KeyCode::ArrowLeft]) as i8 as f32,
-        keyboard.any_pressed([KeyCode::KeyW, KeyCode::ArrowUp]) as i8 as f32
-            - keyboard.any_pressed([KeyCode::KeyS, KeyCode::ArrowDown]) as i8 as f32,
+        (right as i8 - left as i8) as f32,
+        (forward as i8 - backward as i8) as f32,
     );
     let mut jump_button_pressed = false;
 
