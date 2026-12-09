@@ -16,12 +16,14 @@ use bevy::prelude::*;
 
 use crate::lab::{ExperimentEntity, LabScreen};
 
-const MAP_SIZE: u16 = 8;
+const CHUNK_SIZE_METRES: usize = 16;
+const HEIGHTFIELD_SAMPLES_PER_AXIS: usize = CHUNK_SIZE_METRES + 1;
+const CHUNK_HALF_EXTENT: f32 = CHUNK_SIZE_METRES as f32 * 0.5;
 const ATLAS_COLUMNS: usize = 6;
 const ATLAS_ROWS: usize = 8;
 const WALK_FRAME_DURATION_SECONDS: f32 = 0.12;
 const PATH_CYCLE_SECONDS: f32 = 8.0;
-const CAMERA_HEIGHT: f32 = 12.0;
+const CAMERA_HEIGHT: f32 = 20.0;
 #[cfg(target_os = "android")]
 const SHADOW_MAP_RESOLUTION: usize = 1_024;
 #[cfg(not(target_os = "android"))]
@@ -139,7 +141,7 @@ fn setup(
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
 ) {
-    let camera_position = Vec3::new(10.0, 14.0, 10.0);
+    let camera_position = Vec3::new(14.0, 18.0, 14.0);
     let sprite_rotation = Quat::from_rotation_y(PI * 0.25);
 
     commands.spawn(spatial_camera_bundle(camera_position));
@@ -158,63 +160,39 @@ fn setup(
         Transform::from_xyz(8.0, 14.0, 6.0).looking_at(Vec3::ZERO, Vec3::Y),
     ));
 
-    let floor_image = load_spatial_image(&mut images, "spatial/terrain_floor.png");
-    let ash_image = load_spatial_image(&mut images, "spatial/terrain_ash.png");
-    let rubble_image = load_spatial_image(&mut images, "spatial/terrain_rubble.png");
     let wall_top_image = load_spatial_image(&mut images, "spatial/terrain_wall_top.png");
     let wall_left_image = load_spatial_image(&mut images, "spatial/wall_face_left.png");
     let wall_right_image = load_spatial_image(&mut images, "spatial/wall_face_right.png");
     let table_image = load_spatial_image(&mut images, "spatial/prop_table.png");
     let player_sheet = load_spatial_image(&mut images, "spatial/player_oathbound_animated.png");
 
-    let floor_material = materials.add(masked_material(floor_image));
-    let ash_material = materials.add(masked_material(ash_image));
-    let rubble_material = materials.add(masked_material(rubble_image));
     let wall_top_material = materials.add(masked_material(wall_top_image));
     let wall_left_material = materials.add(masked_material(wall_left_image));
     let wall_right_material = materials.add(masked_material(wall_right_image));
     let table_material = materials.add(masked_material(table_image));
     let player_material = materials.add(masked_material(player_sheet));
 
-    let ground_material = materials.add(StandardMaterial {
-        base_color: Color::srgb(0.10, 0.105, 0.11),
+    // This is a true 3D 16 m surface chunk with the same 17 x 17, one-metre
+    // vertex layout used by TEUS's current heightfield contract. The sampled
+    // heights below are a deterministic lab placeholder, not TEUS geography.
+    let terrain_material = materials.add(StandardMaterial {
+        base_color: Color::srgb(0.37, 0.35, 0.27),
         perceptual_roughness: 1.0,
+        metallic: 0.0,
         ..default()
     });
-    let ground_mesh = meshes.add(Plane3d::default().mesh().size(18.0, 18.0));
     commands.spawn((
         ExperimentEntity,
-        Mesh3d(ground_mesh),
-        MeshMaterial3d(ground_material),
-        Transform::from_xyz(0.0, -0.08, 0.0),
+        Name::new("16 m test surface chunk"),
+        Mesh3d(meshes.add(build_test_heightfield())),
+        MeshMaterial3d(terrain_material),
+        Transform::default(),
     ));
-
-    let tile_mesh = meshes.add(Plane3d::default().mesh().size(1.08, 1.08));
-    for y in 0..MAP_SIZE {
-        for x in 0..MAP_SIZE {
-            let material = if (x + y * 3) % 11 == 0 {
-                rubble_material.clone()
-            } else if (x * 2 + y) % 7 == 0 {
-                ash_material.clone()
-            } else {
-                floor_material.clone()
-            };
-            commands.spawn((
-                ExperimentEntity,
-                Mesh3d(tile_mesh.clone()),
-                MeshMaterial3d(material),
-                Transform::from_translation(
-                    grid_to_world(Vec2::new(f32::from(x) + 0.5, f32::from(y) + 0.5))
-                        + Vec3::Y * 0.005,
-                ),
-            ));
-        }
-    }
 
     // A wall is represented as a horizontal top and separate vertical face
     // pieces. The depth buffer, not hand-authored sprite Z values, resolves
     // which piece appears in front of an actor.
-    let wall_ground = grid_to_world(Vec2::new(5.5, 5.5));
+    let wall_ground = terrain_world_position(Vec2::new(10.5, 9.5));
     let wall_top_mesh = meshes.add(Plane3d::default().mesh().size(1.9, 1.4));
     commands.spawn((
         ExperimentEntity,
@@ -244,13 +222,13 @@ fn setup(
         ExperimentEntity,
         Mesh3d(table_mesh),
         MeshMaterial3d(table_material),
-        Transform::from_translation(grid_to_world(Vec2::new(3.9, 3.9)))
+        Transform::from_translation(terrain_world_position(Vec2::new(5.4, 6.0)))
             .with_rotation(sprite_rotation),
     ));
 
     // A simple canopy/trunk proxy exercises actual 3D geometry and shadows
     // alongside the existing sprite assets; it is not a production game asset.
-    let tree_ground = grid_to_world(Vec2::new(6.2, 3.0));
+    let tree_ground = terrain_world_position(Vec2::new(12.5, 4.0));
     let trunk_mesh = meshes.add(Cuboid::new(0.22, 1.3, 0.22));
     let trunk_material = materials.add(StandardMaterial {
         base_color: Color::srgb(0.23, 0.13, 0.08),
@@ -285,10 +263,10 @@ fn setup(
         AnimatedActor {
             frames: atlas_frames.east,
             start: Vec2::new(1.0, 1.0),
-            end: Vec2::new(7.0, 7.0),
+            end: Vec2::new(15.0, 15.0),
             phase: 0.0,
         },
-        Transform::from_translation(grid_to_world(Vec2::new(1.0, 1.0)))
+        Transform::from_translation(terrain_world_position(Vec2::new(1.0, 1.0)))
             .with_rotation(sprite_rotation),
     ));
     commands.spawn((
@@ -297,16 +275,16 @@ fn setup(
         MeshMaterial3d(player_material),
         AnimatedActor {
             frames: atlas_frames.west,
-            start: Vec2::new(7.0, 1.0),
-            end: Vec2::new(1.0, 7.0),
+            start: Vec2::new(15.0, 1.0),
+            end: Vec2::new(1.0, 15.0),
             phase: 0.37,
         },
-        Transform::from_translation(grid_to_world(Vec2::new(7.0, 1.0)))
+        Transform::from_translation(terrain_world_position(Vec2::new(15.0, 1.0)))
             .with_rotation(sprite_rotation),
     ));
 
     info!(
-        "Spatial 3D prototype: two animated actors cross the map; L toggles directional-light shadow maps."
+        "Spatial renderer foundation: 16 m heightfield chunk (17 x 17 samples), pixel-art props and actors; L toggles directional-light shadow maps."
     );
 }
 
@@ -458,8 +436,85 @@ fn atlas_frame_uvs(row: usize, column: usize, columns: usize, rows: usize) -> [[
 }
 
 fn grid_to_world(grid_position: Vec2) -> Vec3 {
-    let centered = grid_position - Vec2::splat(f32::from(MAP_SIZE) * 0.5);
+    let centered = grid_position - Vec2::splat(CHUNK_HALF_EXTENT);
     Vec3::new(centered.x, 0.0, centered.y)
+}
+
+fn terrain_world_position(grid_position: Vec2) -> Vec3 {
+    let mut position = grid_to_world(grid_position);
+    position.y = test_terrain_height(grid_position.x, grid_position.y);
+    position
+}
+
+fn build_test_heightfield() -> Mesh {
+    let vertex_count = HEIGHTFIELD_SAMPLES_PER_AXIS * HEIGHTFIELD_SAMPLES_PER_AXIS;
+    let mut positions = Vec::with_capacity(vertex_count);
+    let mut normals = Vec::with_capacity(vertex_count);
+    let mut uvs = Vec::with_capacity(vertex_count);
+
+    for z in 0..HEIGHTFIELD_SAMPLES_PER_AXIS {
+        for x in 0..HEIGHTFIELD_SAMPLES_PER_AXIS {
+            let sample_x = x as f32;
+            let sample_z = z as f32;
+            let height = test_terrain_height(sample_x, sample_z);
+            let slope_x = test_terrain_height(sample_x + 0.25, sample_z)
+                - test_terrain_height(sample_x - 0.25, sample_z);
+            let slope_z = test_terrain_height(sample_x, sample_z + 0.25)
+                - test_terrain_height(sample_x, sample_z - 0.25);
+            let normal = Vec3::new(-slope_x, 0.5, -slope_z).normalize();
+
+            positions.push([
+                sample_x - CHUNK_HALF_EXTENT,
+                height,
+                sample_z - CHUNK_HALF_EXTENT,
+            ]);
+            normals.push(normal.to_array());
+            uvs.push([
+                sample_x / CHUNK_SIZE_METRES as f32,
+                sample_z / CHUNK_SIZE_METRES as f32,
+            ]);
+        }
+    }
+
+    let mut indices = Vec::with_capacity(CHUNK_SIZE_METRES * CHUNK_SIZE_METRES * 6);
+    for z in 0..CHUNK_SIZE_METRES {
+        for x in 0..CHUNK_SIZE_METRES {
+            let top_left = (z * HEIGHTFIELD_SAMPLES_PER_AXIS + x) as u32;
+            let bottom_left = top_left + HEIGHTFIELD_SAMPLES_PER_AXIS as u32;
+            let top_right = top_left + 1;
+            let bottom_right = bottom_left + 1;
+
+            // Both triangles wind toward +Y, so the terrain is a visible top
+            // surface from the three-quarter camera.
+            indices.extend_from_slice(&[
+                top_left,
+                bottom_left,
+                top_right,
+                top_right,
+                bottom_left,
+                bottom_right,
+            ]);
+        }
+    }
+
+    let mut mesh = Mesh::new(
+        PrimitiveTopology::TriangleList,
+        RenderAssetUsages::default(),
+    );
+    mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, positions);
+    mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, normals);
+    mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, uvs);
+    mesh.insert_indices(Indices::U32(indices));
+    mesh
+}
+
+fn test_terrain_height(sample_x: f32, sample_z: f32) -> f32 {
+    // Smooth deterministic undulation makes elevation and depth visible
+    // without introducing a second terrain-generation implementation.
+    let world_x = sample_x - CHUNK_HALF_EXTENT;
+    let world_z = sample_z - CHUNK_HALF_EXTENT;
+    0.24 * (world_x * 0.19).sin() * (world_z * 0.16).cos()
+        + 0.12 * ((world_x + world_z) * 0.23).cos()
 }
 
 fn animate_actors(
@@ -470,7 +525,7 @@ fn animate_actors(
     for (actor, mut mesh, mut transform) in &mut actors {
         let path_progress = ((elapsed / PATH_CYCLE_SECONDS) + actor.phase).rem_euclid(1.0);
         let grid_position = actor.start.lerp(actor.end, path_progress);
-        transform.translation = grid_to_world(grid_position);
+        transform.translation = terrain_world_position(grid_position);
 
         let animation_frame =
             ((elapsed / WALK_FRAME_DURATION_SECONDS).floor() as usize) % actor.frames.len();
