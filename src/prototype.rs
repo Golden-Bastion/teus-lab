@@ -29,7 +29,7 @@ const SHADOW_MAP_RESOLUTION: usize = 1_024;
 #[cfg(not(target_os = "android"))]
 const SHADOW_MAP_RESOLUTION: usize = 2_048;
 const SHADOW_CASCADE_COUNT: usize = 1;
-const SHADOW_MAX_DISTANCE: f32 = 24.0;
+const SHADOW_MAX_DISTANCE: f32 = 36.0;
 
 #[derive(Component)]
 struct AnimatedActor {
