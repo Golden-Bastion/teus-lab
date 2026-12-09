@@ -26,8 +26,8 @@ This repository is a standalone development and experimentation environment for 
 - Keep desktop and Android paths available.
 - Preserve the build option for compiling with shadow maps disabled.
 - Document configurations, tested hardware, graphics backend, logs, results, and unresolved questions.
-- Keep optional physics backend experiments isolated behind explicit Cargo features; compare one backend per build.
-- Do not select or port a physics backend into TEUS based only on desktop builds or API preference; require representative Android runtime observations.
+- Keep the selected Rapier integration behind the explicit `physics-rapier` feature so the renderer-only baseline remains available.
+- Rapier is the lab's selected backend based on the owner's device-side comparison; do not reintroduce another backend unless the owner explicitly reopens the decision. This does not authorize copying or porting the Lab implementation into TEUS.
 - Do not claim Android runtime support solely because an APK compiles or packages.
 - Do not claim performance improvements without measurements on representative hardware.
 

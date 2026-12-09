@@ -18,45 +18,47 @@ On experiment screens, the scene's 3D camera is also the default UI camera. Navi
 
 ### Spatial renderer
 
-The Bevy 0.20 scene tests a three-quarter orthographic camera, textured 3D ground, depth-tested pixel-art planes, crossing animated actors, wall top/faces, an overhanging table proxy, a tree proxy, directional lighting, shadows, and tonemapping.
+The Bevy 0.20 spatial experiment is now a genuine 3D surface scene rather than a flat tile-grid presentation. Its first terrain foundation is one 16 × 16 m chunk, represented by a 17 × 17 vertex heightfield at one-metre intervals, matching TEUS's current base chunk and surface-sampling contract. X/Z are horizontal, Y is elevation, and one Bevy world unit represents one metre.
+
+The height values are a smooth, deterministic lab placeholder used to exercise mesh topology, normals, lighting, and grounded placement. They do not reproduce TEUS macro-geography or read TEUS world/save data. Pixel-art character and prop planes remain presentation assets anchored to sampled terrain heights; they do not define collision geometry or gameplay footprints. The camera remains a flexible three-quarter orthographic starting point, not a locked isometric projection.
+
+The renderer remains an incremental foundation: multi-chunk streaming, authoritative world integration, Rapier terrain collision, player-controlled traversal, adaptive camera behavior, and measured device budgets are not yet implemented. See [the spatial renderer foundation](docs/SPATIAL-RENDERER.md) for the current boundary and next steps.
 
 Its images are local copies under `data/assets/spatial/`; the image loader does not import TEUS code.
 
-The prototype uses one directional shadow-casting light, one cascade, a 24-world-unit maximum shadow distance, and a 1024 × 1024 Android / 2048 × 2048 desktop shadow map. The `no-shadow-maps` build feature remains available, and L toggles shadows at runtime when enabled.
+The prototype uses one directional shadow-casting light, one cascade, a 36-world-unit maximum shadow distance, and a 1024 × 1024 Android / 2048 × 2048 desktop shadow map. The `no-shadow-maps` build feature remains available, and L toggles shadows at runtime when enabled.
 
-The first Samsung Galaxy A12 test (PowerVR Rogue GE8320, Vulkan) reported GPU out-of-memory with shadows enabled; the same scene ran with `no-shadow-maps`. The failing allocation was not identified. The reduced configuration remains an experiment, not a confirmed device fix.
+The first Samsung Galaxy A12 test (PowerVR Rogue GE8320, Vulkan) reported GPU out-of-memory with shadows enabled; the same scene ran with `no-shadow-maps`. The failing allocation was not identified. Keep that build option until the revised scene is re-verified on the device.
 
-### Physics comparison
+### Physics course (Rapier)
 
-TEUS Lab can run the same collision test course with either Avian 0.8 or Rapier 0.37. Select exactly one backend per build:
+Rapier 0.37 is the selected physics backend for the lab. Build the optional course with:
 
 ```sh
-cargo run --features physics-avian
 cargo run --features physics-rapier
 ```
 
-The course includes a floor, 20° and 40° ramps, two step heights, a wall, and falling sphere, capsule, and box bodies. On-screen controls add and remove up to 128 randomized test bodies; the generated sequence is fixed-seed so both backend builds receive the same test objects. The default build remains renderer-only.
+The course includes a floor, 20° and 40° ramps, two step heights, a wall, and falling sphere, capsule, and box bodies. On-screen controls add and remove up to 128 randomized test bodies. The generated sequence is fixed-seed for repeatable runs. The default build remains renderer-only.
 
-The physics screen also includes a controllable capsule character. Use WASD or the arrow keys and Space on desktop, or the on-screen D-pad and Jump control on touch devices. Both backends use the same character dimensions, start position, movement speed, gravity, and jump strength. Rapier uses its built-in kinematic character controller; Avian uses a custom controller built on MoveAndSlide. Their available features are intentionally not identical: the Rapier test enables autostep, while the Avian test exercises custom grounding, slope handling, and sliding without a custom step-up implementation.
+The physics screen also includes a controllable capsule character. Use WASD or the arrow keys and Space on desktop, or the on-screen D-pad and Jump control on touch devices. Rapier uses its native kinematic character controller with a 35° maximum climb angle, 30° minimum slide angle, 0.16 m ground snap, and autostep up to 0.35 m high with 0.25 m minimum width.
 
 The physics panel reports rolling FPS/frame time, executed physics steps per real-time second (including Rapier catch-up substeps), simulation-time advancement relative to real time, approximate measured cost per executed step, and a dedicated drop probe's height, vertical speed, and time to floor contact. The controller readout reports the active backend controller, grounded/airborne state, and character position. The panel is height-constrained and supports direct touch dragging, mouse dragging, and mouse-wheel scrolling.
 
 Rapier uses a 60 Hz interpolated timestep, executing catch-up steps when rendered frames take longer than 1/60 second. Moving rigid bodies use transform interpolation for smoother display between physics steps. Catch-up work can increase CPU use, so the updated configuration needs fresh device measurements.
 
-See [the physics experiment protocol](docs/PHYSICS-BACKEND-EXPERIMENT.md) for the comparison criteria, configuration details, and observation checklist. Android touch scrolling, controller behavior, and runtime performance still require on-device verification. This experiment does not by itself select a physics backend for TEUS.
+The owner selected Rapier after device-side comparison: character movement felt smoother than the previous implementation, and no meaningful frame-rate difference was observed. This is a qualitative project decision, not a measured Rapier performance advantage. The lab choice does not automatically select or port a physics implementation into TEUS. See [the physics decision record](docs/PHYSICS-BACKEND-EXPERIMENT.md). Android touch scrolling, controller behavior, and updated-scene runtime performance still require on-device verification.
 
 ## Run on desktop
 
 ```sh
 cargo run
 cargo run --features no-shadow-maps
-cargo run --features physics-avian
 cargo run --features physics-rapier
 ```
 
 ## Android
 
-The Android project is under `android/`. The Android APK workflow produces debug-signed APKs for ARM64 and x86_64 and exposes independent `no_shadow_maps` and `physics_backend` choices. The activity copies `data/assets/` into app-private storage before Bevy starts.
+The Android project is under `android/`. The Android APK workflow produces debug-signed APKs for ARM64 and x86_64 and exposes independent `no_shadow_maps` and `physics_backend` choices (`none` or `rapier`). The activity copies `data/assets/` into app-private storage before Bevy starts.
 
 Use the **Android APK** workflow's `workflow_dispatch` action to choose the ABI, physics backend, and shadow-map variant.
 
@@ -64,17 +66,16 @@ Use the **Android APK** workflow's `workflow_dispatch` action to choose the ABI,
 
 Pull-request checks run only when Rust source, Cargo manifests/configuration, Rust toolchain files, or workflow files change. `Cargo.lock`-only changes are excluded because the cache-warmup workflow generates and commits lockfile updates itself. Documentation-only, artwork-only, and other non-code-only changes are ignored by automatic CI triggers. Main-branch changes use the same path filter for Rust Cache Warmup. Manual desktop and Android build workflows remain available through `workflow_dispatch`.
 
-When triggered, pull requests run formatting and Clippy checks. The formatting job applies `cargo fmt --all` and pushes a formatting commit to same-repository PR branches when needed; fork PR branches are not modified. Clippy checks the default build and both optional physics configurations:
+When triggered, pull requests run formatting and Clippy checks. The formatting job applies `cargo fmt --all` and pushes a formatting commit to same-repository PR branches when needed; fork PR branches are not modified. Clippy checks the renderer-only baseline and the optional Rapier configuration:
 
 ```sh
 cargo clippy -- -D warnings
-cargo clippy --features physics-avian -- -D warnings
 cargo clippy --features physics-rapier -- -D warnings
 ```
 
 Automated test suites are intentionally not run by the current CI configuration.
 
-Changes to Rust sources, Cargo configuration, or workflows on `main` trigger **Rust Cache Warmup**. Before warming the cache, it resolves the dependency graph with `cargo metadata` and commits any resulting `Cargo.lock` update to `main` using the project's `SYNC_PUSH_TOKEN` and the owner's GitHub identity. The generated lockfile commit does not start a second warm-up run. The workflow then checks out the updated `main` and populates the shared Clippy dependency cache for all three configurations. PR Clippy jobs reuse that cache but still compile and analyze the current lab source. Manual desktop builds keep reusable Rust caches per target. Android builds keep reusable Rust caches per ABI, physics backend, and shadow-map configuration, as well as cached Android NDK and Gradle dependency state.
+Changes to Rust sources, Cargo configuration, or workflows on `main` trigger **Rust Cache Warmup**. Before warming the cache, it resolves the dependency graph with `cargo metadata` and commits any resulting `Cargo.lock` update to `main` using the project's `SYNC_PUSH_TOKEN` and the owner's GitHub identity. The generated lockfile commit does not start a second warm-up run. The workflow then checks out the updated `main` and populates the shared Clippy dependency cache for the default and Rapier configurations. PR Clippy jobs reuse that cache but still compile and analyze the current lab source. Manual desktop builds keep reusable Rust caches per target. Android builds keep reusable Rust caches per ABI, physics backend, and shadow-map configuration, as well as cached Android NDK and Gradle dependency state.
 
 Desktop and Android builds can also be dispatched manually through the **CI** and **Android APK** workflows. A successful CI build is not a substitute for runtime verification on representative hardware.
 
@@ -84,7 +85,7 @@ Desktop and Android builds can also be dispatched manually through the **CI** an
 2. Preserve the renderer-only baseline and the no-shadow build option.
 3. Keep desktop and Android paths independently selectable.
 4. Record hardware, graphics backend, configuration, logs, results, and unresolved questions.
-5. Build and compare one physics backend at a time.
+5. Keep Rapier as the selected physics backend unless the owner explicitly reopens that decision.
 6. Do not port experimental code into TEUS without an explicit integration decision.
 
 ## Licensing
