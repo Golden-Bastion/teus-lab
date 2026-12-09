@@ -72,7 +72,7 @@ cargo clippy --features physics-rapier -- -D warnings
 
 Automated test suites are intentionally not run by the current CI configuration.
 
-Changes to Rust sources, Cargo configuration, or workflows on `main` trigger **Rust Cache Warmup**, which populates the shared Clippy dependency cache for all three configurations. PR Clippy jobs reuse that cache but still compile and analyze the current lab source. Manual desktop builds keep reusable Rust caches per target. Android builds keep reusable Rust caches per ABI, physics backend, and shadow-map configuration, as well as cached Android NDK and Gradle dependency state.
+Changes to Rust sources, Cargo configuration, or workflows on `main` trigger **Rust Cache Warmup**. Before warming the cache, it resolves the dependency graph with `cargo metadata` and commits any resulting `Cargo.lock` update to `main` using the project's `SYNC_PUSH_TOKEN` and the owner's GitHub identity. The generated lockfile commit does not start a second warm-up run. The workflow then checks out the updated `main` and populates the shared Clippy dependency cache for all three configurations. PR Clippy jobs reuse that cache but still compile and analyze the current lab source. Manual desktop builds keep reusable Rust caches per target. Android builds keep reusable Rust caches per ABI, physics backend, and shadow-map configuration, as well as cached Android NDK and Gradle dependency state.
 
 Desktop and Android builds can also be dispatched manually through the **CI** and **Android APK** workflows. A successful CI build is not a substitute for runtime verification on representative hardware.
 
