@@ -30,8 +30,8 @@ The spatial player currently exercises local controller motion only. It is not c
 This increment does not yet implement:
 
 - Camera follow, zoom, rotation, or room-aware framing.
-- Continuous terrain traversal across adjacent chunks or world-origin rebasing.
-- Multiple chunk residency, origin rebasing, or predictive streaming.
+- Continuous terrain traversal across adjacent chunks.
+- Multi-chunk residency, local-origin rebasing, and predictive streaming.
 - Authored indoor/underground geometry, destructible structures, or water volumes.
 - Integration with TEUS runtime data or the production game renderer.
 - Representative Android performance, memory, or thermal measurements.
