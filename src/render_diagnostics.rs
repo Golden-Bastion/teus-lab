@@ -44,7 +44,7 @@ fn setup_panel(mut commands: Commands) {
         ))
         .with_children(|panel| {
             panel.spawn((
-                Text::new("RENDERING\\nCollecting scene diagnostics…"),
+                Text::new("RENDERING\nCollecting scene diagnostics…"),
                 TextFont {
                     font_size: FontSize::Px(11.0),
                     ..default()
@@ -119,7 +119,7 @@ fn update_panel(
     }
 
     let content = format!(
-        "RENDER CONFIGURATION\\n         Output: {resolution}\\n         Camera MSAA: {msaa}\\n         Shadows: {shadow_enabled}/{shadow_lights} lights enabled · map {shadow_resolution}\\n\\n         SCENE WORKLOAD\\n         Mesh instances: {instance_count}\\n         Referenced vertex instances: {vertex_instances}\\n\\n         LIMITATIONS\\n         Mesh instances are not GPU draw calls.\\n         GPU timings and CPU render-stage timings are not exposed here; no bottleneck is inferred."
+        "RENDER CONFIGURATION\n         Output: {resolution}\n         Camera MSAA: {msaa}\n         Shadows: {shadow_enabled}/{shadow_lights} lights enabled · map {shadow_resolution}\n\n         SCENE WORKLOAD\n         Mesh instances: {instance_count}\n         Referenced vertex instances: {vertex_instances}\n\n         LIMITATIONS\n         Mesh instances are not GPU draw calls.\n         GPU timings and CPU render-stage timings are not exposed here; no bottleneck is inferred."
     );
 
     for mut label in &mut diagnostics.labels {
