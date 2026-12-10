@@ -149,7 +149,6 @@ struct SpatialCharacterStatusText;
 #[derive(Component)]
 struct SpatialTerrainDiagnosticsText;
 
-#[cfg(feature = "physics-rapier")]
 #[derive(Component)]
 pub(crate) struct SpatialRenderConfigurationText;
 
