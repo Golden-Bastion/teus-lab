@@ -46,6 +46,8 @@ const CAMERA_HEIGHT: f32 = 20.0;
 #[cfg(feature = "physics-rapier")]
 const CAMERA_FOLLOW_RESPONSE: f32 = 8.0;
 const TERRAIN_CHUNK_WINDOW_RADIUS: i32 = 1;
+const TERRAIN_WINDOW_SIZE_METRES: usize =
+    CHUNK_SIZE_METRES * (TERRAIN_CHUNK_WINDOW_RADIUS as usize * 2 + 1);
 #[cfg(target_os = "android")]
 const SHADOW_MAP_RESOLUTION: usize = 1_024;
 #[cfg(not(target_os = "android"))]
@@ -74,6 +76,10 @@ struct SpatialCamera;
 #[cfg(feature = "physics-rapier")]
 #[derive(Component)]
 struct SpatialTerrainChunk(IVec2);
+
+#[cfg(feature = "physics-rapier")]
+#[derive(Component)]
+struct SpatialTerrainCollision;
 
 #[cfg(feature = "physics-rapier")]
 #[derive(Resource)]
@@ -328,6 +334,8 @@ fn setup(
             );
         }
     }
+    #[cfg(feature = "physics-rapier")]
+    spawn_spatial_terrain_collision(&mut commands, IVec2::ZERO);
 
     // A wall is represented as a horizontal top and separate vertical face
     // pieces. The depth buffer, not hand-authored sprite Z values, resolves
@@ -624,7 +632,7 @@ fn spawn_terrain_chunk(
     material: &Handle<StandardMaterial>,
     coordinate: IVec2,
 ) {
-    let geometry = test_heightfield_geometry(coordinate);
+    let geometry = test_heightfield_geometry(coordinate, CHUNK_SIZE_METRES);
     let chunk_translation = Vec3::new(
         coordinate.x as f32 * CHUNK_SIZE_METRES as f32,
         0.0,
@@ -644,16 +652,7 @@ fn spawn_terrain_chunk(
         .id();
 
     #[cfg(feature = "physics-rapier")]
-    commands.entity(_entity).insert((
-        SpatialTerrainChunk(coordinate),
-        RigidBody::Fixed,
-        Collider::trimesh_with_flags(
-            geometry.vertices,
-            geometry.triangles,
-            TriMeshFlags::FIX_INTERNAL_EDGES,
-        )
-        .expect("The spatial test heightfield must form a valid Rapier triangle mesh"),
-    ));
+    commands.entity(_entity).insert(SpatialTerrainChunk(coordinate));
 }
 
 struct TestHeightfieldGeometry {
@@ -663,22 +662,25 @@ struct TestHeightfieldGeometry {
     triangles: Vec<[u32; 3]>,
 }
 
-fn test_heightfield_geometry(chunk_coordinate: IVec2) -> TestHeightfieldGeometry {
-    let vertex_count = HEIGHTFIELD_SAMPLES_PER_AXIS * HEIGHTFIELD_SAMPLES_PER_AXIS;
+fn test_heightfield_geometry(
+    chunk_coordinate: IVec2,
+    size_metres: usize,
+) -> TestHeightfieldGeometry {
+    let sample_count = size_metres + 1;
+    let half_extent = size_metres as f32 * 0.5;
+    let vertex_count = sample_count * sample_count;
     let mut vertices = Vec::with_capacity(vertex_count);
     let mut normals = Vec::with_capacity(vertex_count);
     let mut uvs = Vec::with_capacity(vertex_count);
 
-    for z in 0..HEIGHTFIELD_SAMPLES_PER_AXIS {
-        for x in 0..HEIGHTFIELD_SAMPLES_PER_AXIS {
+    for z in 0..sample_count {
+        for x in 0..sample_count {
             let sample_x = x as f32;
             let sample_z = z as f32;
-            let world_x = chunk_coordinate.x as f32 * CHUNK_SIZE_METRES as f32
-                + sample_x
-                - CHUNK_HALF_EXTENT;
-            let world_z = chunk_coordinate.y as f32 * CHUNK_SIZE_METRES as f32
-                + sample_z
-                - CHUNK_HALF_EXTENT;
+            let local_x = sample_x - half_extent;
+            let local_z = sample_z - half_extent;
+            let world_x = chunk_coordinate.x as f32 * CHUNK_SIZE_METRES as f32 + local_x;
+            let world_z = chunk_coordinate.y as f32 * CHUNK_SIZE_METRES as f32 + local_z;
             let height = test_terrain_height(world_x, world_z);
             let slope_x = test_terrain_height(world_x + 0.25, world_z)
                 - test_terrain_height(world_x - 0.25, world_z);
@@ -686,29 +688,19 @@ fn test_heightfield_geometry(chunk_coordinate: IVec2) -> TestHeightfieldGeometry
                 - test_terrain_height(world_x, world_z - 0.25);
             let normal = Vec3::new(-slope_x, 0.5, -slope_z).normalize();
 
-            vertices.push(Vec3::new(
-                sample_x - CHUNK_HALF_EXTENT,
-                height,
-                sample_z - CHUNK_HALF_EXTENT,
-            ));
+            vertices.push(Vec3::new(local_x, height, local_z));
             normals.push(normal);
-            uvs.push([
-                sample_x / CHUNK_SIZE_METRES as f32,
-                sample_z / CHUNK_SIZE_METRES as f32,
-            ]);
+            uvs.push([sample_x / size_metres as f32, sample_z / size_metres as f32]);
         }
     }
 
-    let mut triangles = Vec::with_capacity(CHUNK_SIZE_METRES * CHUNK_SIZE_METRES * 2);
-    for z in 0..CHUNK_SIZE_METRES {
-        for x in 0..CHUNK_SIZE_METRES {
-            let top_left = (z * HEIGHTFIELD_SAMPLES_PER_AXIS + x) as u32;
-            let bottom_left = top_left + HEIGHTFIELD_SAMPLES_PER_AXIS as u32;
+    let mut triangles = Vec::with_capacity(size_metres * size_metres * 2);
+    for z in 0..size_metres {
+        for x in 0..size_metres {
+            let top_left = (z * sample_count + x) as u32;
+            let bottom_left = top_left + sample_count as u32;
             let top_right = top_left + 1;
             let bottom_right = bottom_left + 1;
-
-            // Both triangles wind toward +Y, so the terrain is a visible top
-            // surface from the three-quarter camera.
             triangles.extend_from_slice(&[
                 [top_left, bottom_left, top_right],
                 [top_right, bottom_left, bottom_right],
@@ -722,6 +714,33 @@ fn test_heightfield_geometry(chunk_coordinate: IVec2) -> TestHeightfieldGeometry
         uvs,
         triangles,
     }
+}
+
+#[cfg(feature = "physics-rapier")]
+fn terrain_window_collider(center: IVec2) -> Collider {
+    let geometry = test_heightfield_geometry(center, TERRAIN_WINDOW_SIZE_METRES);
+    Collider::trimesh_with_flags(
+        geometry.vertices,
+        geometry.triangles,
+        TriMeshFlags::FIX_INTERNAL_EDGES,
+    )
+    .expect("The active spatial terrain window must form a valid Rapier triangle mesh")
+}
+
+#[cfg(feature = "physics-rapier")]
+fn spawn_spatial_terrain_collision(commands: &mut Commands, center: IVec2) {
+    commands.spawn((
+        ExperimentEntity,
+        SpatialTerrainCollision,
+        Name::new("Continuous 3 x 3 terrain collision window"),
+        RigidBody::Fixed,
+        terrain_window_collider(center),
+        Transform::from_xyz(
+            center.x as f32 * CHUNK_SIZE_METRES as f32,
+            0.0,
+            center.y as f32 * CHUNK_SIZE_METRES as f32,
+        ),
+    ));
 }
 
 fn build_test_heightfield(geometry: &TestHeightfieldGeometry) -> Mesh {
@@ -767,6 +786,7 @@ fn sync_spatial_chunk_window(
     mut window: ResMut<SpatialChunkWindow>,
     player: Query<&Transform, With<SpatialCharacter>>,
     chunks: Query<(Entity, &SpatialTerrainChunk)>,
+    collision_entities: Query<Entity, With<SpatialTerrainCollision>>,
 ) {
     let Ok(player_transform) = player.single() else {
         return;
@@ -777,6 +797,20 @@ fn sync_spatial_chunk_window(
         return;
     }
     window.center = center;
+
+    let collision_transform = Transform::from_xyz(
+        center.x as f32 * CHUNK_SIZE_METRES as f32,
+        0.0,
+        center.y as f32 * CHUNK_SIZE_METRES as f32,
+    );
+    if let Ok(entity) = collision_entities.single() {
+        commands.entity(entity).insert((
+            terrain_window_collider(center),
+            collision_transform,
+        ));
+    } else {
+        spawn_spatial_terrain_collision(&mut commands, center);
+    }
 
     for (entity, chunk) in &chunks {
         let distance = chunk.0 - center;
