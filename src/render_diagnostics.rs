@@ -3,7 +3,7 @@
 //! These are observable scene/configuration values, not GPU profiler counters.
 //! In particular, mesh instances are not equivalent to GPU draw calls.
 
-use bevy::{light::DirectionalLightShadowMap, prelude::*};
+use bevy::{light::DirectionalLightShadowMap, prelude::*, window::PrimaryWindow};
 
 use crate::lab::{LabScreen, LabUiEntity};
 
