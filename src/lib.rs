@@ -2,6 +2,7 @@ mod diagnostics;
 mod lab;
 mod physics_experiment;
 mod prototype;
+mod render_diagnostics;
 
 use bevy::image::ImagePlugin;
 use bevy::log::LogPlugin;
@@ -37,6 +38,7 @@ pub fn run() {
         .add_plugins(diagnostics::LabDiagnosticsPlugin)
         .add_plugins(lab::LabShellPlugin)
         .add_plugins(prototype::SpatialRendererPlugin)
+        .add_plugins(render_diagnostics::SpatialRenderDiagnosticsPlugin)
         .add_plugins(physics_experiment::PhysicsExperimentPlugin)
         .run();
 }
