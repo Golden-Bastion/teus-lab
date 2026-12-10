@@ -149,6 +149,10 @@ struct SpatialCharacterStatusText;
 #[derive(Component)]
 struct SpatialTerrainDiagnosticsText;
 
+#[cfg(feature = "physics-rapier")]
+#[derive(Component)]
+pub(crate) struct SpatialRenderConfigurationText;
+
 #[derive(Component)]
 struct ShadowToggleLight;
 
@@ -962,6 +966,16 @@ fn setup_spatial_character_controls(
     let panel_entity = crate::diagnostics::spawn_panel(&mut commands, true);
     commands.entity(panel_entity).with_children(|panel| {
         panel.spawn((
+            Text::new("RENDER CONFIGURATION (INFO)\\nCollecting render configuration…"),
+            TextFont {
+                font_size: FontSize::Vh(1.5),
+                ..default()
+            },
+            TextColor(Color::srgb(0.86, 0.88, 0.9)),
+            SpatialRenderConfigurationText,
+            Pickable::IGNORE,
+        ));
+        panel.spawn((
             Text::new("SPATIAL CHARACTER"),
             TextFont {
                 font_size: FontSize::Vh(1.45),
@@ -973,7 +987,7 @@ fn setup_spatial_character_controls(
         panel.spawn((
             Text::new("Move: WASD / arrows | Jump: Space"),
             TextFont {
-                font_size: FontSize::Vh(1.25),
+                font_size: FontSize::Vh(1.35),
                 ..default()
             },
             TextColor(Color::srgb(0.86, 0.88, 0.9)),
@@ -1001,7 +1015,7 @@ fn setup_spatial_character_controls(
         panel.spawn((
             Text::new("Collecting terrain diagnostics…"),
             TextFont {
-                font_size: FontSize::Vh(1.2),
+                font_size: FontSize::Vh(1.3),
                 ..default()
             },
             TextColor(Color::srgb(0.86, 0.88, 0.9)),
