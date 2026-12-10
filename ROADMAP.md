@@ -21,7 +21,7 @@
 
 - [x] Replace the flat 8 × 8 tile-grid floor with a genuine 16 × 16 m 3D surface chunk, using the TEUS-aligned 17 × 17 one-metre heightfield mesh layout and sampled terrain anchors for existing pixel-art props/actors.
 - [x] Remove the superseded physics comparison backend and retain Rapier as the only optional physics implementation.
-- [x] Add a Rapier fixed triangle-mesh collider from the same 17 × 17 heightfield geometry used by the renderer.
+- [x] Add one connected 49 × 49 vertex Rapier terrain collider for the active 3 × 3 render window, using the same world-space height function and internal-edge correction.
 - [x] Add fixed collision proxies for the wall, table footprint, and tree trunk.
 - [x] Add a controllable spatial capsule actor with Rapier's native character controller and desktop/touch inputs.
 - [x] Add smooth player-follow camera framing while retaining the flexible three-quarter view.
