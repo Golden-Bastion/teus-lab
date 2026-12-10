@@ -4,10 +4,7 @@
 //! In particular, mesh instances are not equivalent to GPU draw calls.
 
 use bevy::{
-    ecs::system::SystemParam,
-    light::DirectionalLightShadowMap,
-    prelude::*,
-    window::PrimaryWindow,
+    ecs::system::SystemParam, light::DirectionalLightShadowMap, prelude::*, window::PrimaryWindow,
 };
 
 use crate::lab::{LabScreen, LabUiEntity};
