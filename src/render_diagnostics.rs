@@ -7,7 +7,10 @@ use bevy::{
     ecs::system::SystemParam, light::DirectionalLightShadowMap, prelude::*, window::PrimaryWindow,
 };
 
-use crate::lab::{LabScreen, LabUiEntity};
+use crate::{
+    lab::LabScreen,
+    prototype::SpatialRenderConfigurationText,
+};
 
 #[derive(Component)]
 struct SpatialRenderDiagnosticsText;
@@ -16,41 +19,11 @@ pub(crate) struct SpatialRenderDiagnosticsPlugin;
 
 impl Plugin for SpatialRenderDiagnosticsPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(OnEnter(LabScreen::SpatialRenderer), setup_panel)
-            .add_systems(
-                Update,
-                update_panel.run_if(in_state(LabScreen::SpatialRenderer)),
-            );
+        app.add_systems(
+            Update,
+            update_panel.run_if(in_state(LabScreen::SpatialRenderer)),
+        );
     }
-}
-
-fn setup_panel(mut commands: Commands) {
-    commands
-        .spawn((
-            Node {
-                position_type: PositionType::Absolute,
-                left: Val::Px(12.0),
-                top: Val::Px(104.0),
-                width: Val::Px(300.0),
-                max_height: Val::Percent(42.0),
-                padding: UiRect::all(Val::Px(8.0)),
-                ..default()
-            },
-            BackgroundColor(Color::srgba(0.025, 0.03, 0.04, 0.84)),
-            LabUiEntity,
-        ))
-        .with_children(|panel| {
-            panel.spawn((
-                Text::new("RENDERING\nCollecting scene diagnostics…"),
-                TextFont {
-                    font_size: FontSize::Px(11.0),
-                    ..default()
-                },
-                TextColor(Color::srgb(0.82, 0.85, 0.88)),
-                Pickable::IGNORE,
-                SpatialRenderDiagnosticsText,
-            ));
-        });
 }
 
 #[derive(SystemParam)]
@@ -61,7 +34,7 @@ struct RenderDiagnosticsParams<'w, 's> {
     mesh_instances: Query<'w, 's, &'static Mesh3d>,
     meshes: Res<'w, Assets<Mesh>>,
     shadow_map: Option<Res<'w, DirectionalLightShadowMap>>,
-    labels: Query<'w, 's, &'static mut Text, With<SpatialRenderDiagnosticsText>>,
+    labels: Query<'w, 's, &'static mut Text, With<SpatialRenderConfigurationText>>,
 }
 
 fn update_panel(
@@ -116,7 +89,7 @@ fn update_panel(
     }
 
     let content = format!(
-        "RENDER CONFIGURATION\n         Output: {resolution}\n         Camera MSAA: {msaa}\n         Shadows: {shadow_enabled}/{shadow_lights} lights enabled · map {shadow_resolution}\n\n         SCENE WORKLOAD\n         Mesh instances: {instance_count}\n         Referenced vertex instances: {vertex_instances}\n\n         LIMITATIONS\n         Mesh instances are not GPU draw calls.\n         GPU timings and CPU render-stage timings are not exposed here; no bottleneck is inferred."
+        "RENDER CONFIGURATION (INFO)\n         Output: {resolution}\n         Camera MSAA: {msaa}\n         Shadows: {shadow_enabled}/{shadow_lights} lights enabled · map {shadow_resolution}\n\n         SCENE WORKLOAD\n         Mesh instances: {instance_count}\n         Referenced vertex instances: {vertex_instances}\n\n         Informational only; these values are not adjustable here.\n         Mesh instances are not GPU draw calls."
     );
 
     for mut label in &mut diagnostics.labels {
