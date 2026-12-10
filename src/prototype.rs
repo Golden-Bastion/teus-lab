@@ -1106,15 +1106,22 @@ fn setup_spatial_character_controls(
                 Pickable::IGNORE,
             ));
         });
-
 }
 
 #[cfg(feature = "physics-rapier")]
 fn update_spatial_terrain_diagnostics(
+    time: Res<Time>,
+    mut refresh_elapsed: Local<f32>,
     chunks: Query<(), With<SpatialTerrainChunk>>,
     colliders: Query<(), With<SpatialTerrainCollision>>,
     mut labels: Query<&mut Text, With<SpatialTerrainDiagnosticsText>>,
 ) {
+    *refresh_elapsed += time.delta_secs();
+    if *refresh_elapsed < 0.1 {
+        return;
+    }
+    *refresh_elapsed = 0.0;
+
     let chunk_count = chunks.iter().count();
     let mesh_vertices_per_chunk = (CHUNK_SIZE_METRES + 1) * (CHUNK_SIZE_METRES + 1);
     let mesh_triangles_per_chunk = CHUNK_SIZE_METRES * CHUNK_SIZE_METRES * 2;
