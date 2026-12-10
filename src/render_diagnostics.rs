@@ -3,7 +3,12 @@
 //! These are observable scene/configuration values, not GPU profiler counters.
 //! In particular, mesh instances are not equivalent to GPU draw calls.
 
-use bevy::{light::DirectionalLightShadowMap, prelude::*, window::PrimaryWindow};
+use bevy::{
+    ecs::system::SystemParam,
+    light::DirectionalLightShadowMap,
+    prelude::*,
+    window::PrimaryWindow,
+};
 
 use crate::lab::{LabScreen, LabUiEntity};
 
@@ -39,7 +44,7 @@ fn setup_panel(mut commands: Commands) {
         ))
         .with_children(|panel| {
             panel.spawn((
-                Text::new("RENDERING\nCollecting scene diagnostics…"),
+                Text::new("RENDERING\\nCollecting scene diagnostics…"),
                 TextFont {
                     font_size: FontSize::Px(11.0),
                     ..default()
@@ -51,16 +56,21 @@ fn setup_panel(mut commands: Commands) {
         });
 }
 
+#[derive(SystemParam)]
+struct RenderDiagnosticsParams<'w> {
+    windows: Query<'w, 'w, &'static Window, With<PrimaryWindow>>,
+    cameras: Query<'w, 'w, &'static Msaa, With<Camera3d>>,
+    lights: Query<'w, 'w, &'static DirectionalLight>,
+    mesh_instances: Query<'w, 'w, &'static Mesh3d>,
+    meshes: Res<'w, Assets<Mesh>>,
+    shadow_map: Option<Res<'w, DirectionalLightShadowMap>>,
+    labels: Query<'w, 'w, &'static mut Text, With<SpatialRenderDiagnosticsText>>,
+}
+
 fn update_panel(
     time: Res<Time>,
-    windows: Query<&Window, With<PrimaryWindow>>,
-    cameras: Query<&Msaa, With<Camera3d>>,
-    lights: Query<&DirectionalLight>,
-    mesh_instances: Query<&Mesh3d>,
-    meshes: Res<Assets<Mesh>>,
-    shadow_map: Option<Res<DirectionalLightShadowMap>>,
+    mut diagnostics: RenderDiagnosticsParams,
     mut refresh_elapsed: Local<f32>,
-    mut labels: Query<&mut Text, With<SpatialRenderDiagnosticsText>>,
 ) {
     *refresh_elapsed += time.delta_secs();
     if *refresh_elapsed < 0.25 {
@@ -68,7 +78,8 @@ fn update_panel(
     }
     *refresh_elapsed = 0.0;
 
-    let resolution = windows
+    let resolution = diagnostics
+        .windows
         .single()
         .map(|window| {
             format!(
@@ -80,35 +91,38 @@ fn update_panel(
         })
         .unwrap_or_else(|_| "Unavailable".to_string());
 
-    let msaa = cameras
+    let msaa = diagnostics
+        .cameras
         .single()
         .map(|value| format!("{value:?}"))
         .unwrap_or_else(|_| "Unavailable".to_string());
 
-    let shadow_enabled = lights
+    let shadow_enabled = diagnostics
+        .lights
         .iter()
         .filter(|light| light.shadow_maps_enabled)
         .count();
-    let shadow_lights = lights.iter().count();
-    let shadow_resolution = shadow_map
+    let shadow_lights = diagnostics.lights.iter().count();
+    let shadow_resolution = diagnostics
+        .shadow_map
         .as_deref()
         .map(|map| format!("{}²", map.size))
         .unwrap_or_else(|| "Unavailable".to_string());
 
     let mut instance_count = 0usize;
     let mut vertex_instances = 0usize;
-    for mesh_handle in &mesh_instances {
+    for mesh_handle in &diagnostics.mesh_instances {
         instance_count += 1;
-        if let Some(mesh) = meshes.get(&mesh_handle.0) {
+        if let Some(mesh) = diagnostics.meshes.get(&mesh_handle.0) {
             vertex_instances += mesh.count_vertices();
         }
     }
 
     let content = format!(
-        "RENDER CONFIGURATION\n         Output: {resolution}\n         Camera MSAA: {msaa}\n         Shadows: {shadow_enabled}/{shadow_lights} lights enabled · map {shadow_resolution}\n\n         SCENE WORKLOAD\n         Mesh instances: {instance_count}\n         Referenced vertex instances: {vertex_instances}\n\n         LIMITATIONS\n         Mesh instances are not GPU draw calls.\n         GPU timings and CPU render-stage timings are not exposed here; no bottleneck is inferred."
+        "RENDER CONFIGURATION\\n         Output: {resolution}\\n         Camera MSAA: {msaa}\\n         Shadows: {shadow_enabled}/{shadow_lights} lights enabled · map {shadow_resolution}\\n\\n         SCENE WORKLOAD\\n         Mesh instances: {instance_count}\\n         Referenced vertex instances: {vertex_instances}\\n\\n         LIMITATIONS\\n         Mesh instances are not GPU draw calls.\\n         GPU timings and CPU render-stage timings are not exposed here; no bottleneck is inferred."
     );
 
-    for mut label in &mut labels {
+    for mut label in &mut diagnostics.labels {
         if label.0 != content {
             label.0.clone_from(&content);
         }
