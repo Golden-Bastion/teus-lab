@@ -618,6 +618,7 @@ fn terrain_world_position(grid_position: Vec2) -> Vec3 {
     position
 }
 
+#[cfg(feature = "physics-rapier")]
 fn terrain_chunk_coordinate(world_position: Vec3) -> IVec2 {
     let chunk_size = CHUNK_SIZE_METRES as f32;
     IVec2::new(
