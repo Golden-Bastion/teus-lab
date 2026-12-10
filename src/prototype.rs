@@ -41,7 +41,8 @@ const ATLAS_COLUMNS: usize = 6;
 const ATLAS_ROWS: usize = 8;
 const WALK_FRAME_DURATION_SECONDS: f32 = 0.12;
 const PATH_CYCLE_SECONDS: f32 = 8.0;
-const CAMERA_HEIGHT: f32 = 20.0;
+const CAMERA_HEIGHT: f32 = 14.0;
+const CAMERA_OFFSET: Vec3 = Vec3::new(10.0, 13.0, 10.0);
 #[cfg(feature = "physics-rapier")]
 const CAMERA_FOLLOW_RESPONSE: f32 = 8.0;
 const TERRAIN_CHUNK_WINDOW_RADIUS: i32 = 1;
@@ -262,7 +263,7 @@ fn spatial_camera_bundle(camera_target: Vec3) -> impl Bundle {
             ..OrthographicProjection::default_3d()
         }),
         Msaa::Off,
-        Transform::from_translation(camera_target + Vec3::new(14.0, 18.0, 14.0))
+        Transform::from_translation(camera_target + CAMERA_OFFSET)
             .looking_at(camera_target, Vec3::Y),
     )
 }
@@ -862,7 +863,7 @@ fn follow_spatial_camera(
     };
 
     let focus = character.translation + Vec3::Y * 0.65;
-    let desired_translation = focus + Vec3::new(14.0, 18.0, 14.0);
+    let desired_translation = focus + CAMERA_OFFSET;
     let desired_rotation = Transform::from_translation(desired_translation)
         .looking_at(focus, Vec3::Y)
         .rotation;

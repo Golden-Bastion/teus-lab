@@ -25,13 +25,15 @@
 - [x] Add fixed collision proxies for the wall, table footprint, and tree trunk.
 - [x] Add a controllable spatial capsule actor with Rapier's native character controller and desktop/touch inputs.
 - [x] Add smooth player-follow camera framing while retaining the flexible three-quarter view.
+- [x] Bring the Lab follow camera closer while preserving the three-quarter angle; production camera framing remains a TEUS design decision.
 - [x] Generate adjacent chunk heights and normals from one world-space function so shared render boundaries line up exactly.
 - [x] Maintain a rolling 3 × 3 render-chunk window with bounded terrain entity residency.
 - [x] Verify camera follow, chunk transitions, and bounded-window recycling on Android; the owner built and installed the change and confirmed it works.
-- [ ] Verify grounding, obstacle collision, slopes, steps, and jumping on Android and desktop.
-- [ ] Investigate the shadow-enabled Android GPU out-of-memory failure and profile the approximately 5 FPS physics-course observation.
+- [ ] Verify the closer camera framing, grounding, obstacle collision, slopes, steps, and jumping on Android and desktop.
+- [ ] Investigate the shadow-enabled Android GPU out-of-memory failure and profile the spatial renderer's approximately 12 FPS observation and the earlier approximately 5 FPS physics-course result. The owner observed a 1× simulated/real-time ratio in the spatial scene; this indicates physics timekeeping, not healthy frame rate.
 - [x] Show the physics-course device/GPU and runtime physics telemetry layout in the spatial renderer.
 - [x] Report active terrain chunks, mesh geometry counts, and clearly scoped raw geometry-input payload estimates in the spatial diagnostics panel.
+- [x] Replace the fixed 60-frame FPS average with a one-second rolling window and report last-frame and 95th-percentile frame times.
 
 ## Next
 
