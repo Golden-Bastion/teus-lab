@@ -128,7 +128,7 @@ fn setup_home(mut commands: Commands, last: Res<LastExperiment>) {
             ));
             let remembered = match last.0 {
                 Some(LabScreen::SpatialRenderer) => "Last used: Spatial renderer",
-                Some(LabScreen::Physics) => "Last used: Physics comparison",
+                Some(LabScreen::Physics) => "Last used: Physics course (Rapier)",
                 _ => "No previous experiment",
             };
             root.spawn((
