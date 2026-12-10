@@ -275,6 +275,7 @@ fn setup(
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
 ) {
+    #[cfg(feature = "physics-rapier")]
     let initial_player_position = terrain_world_position(Vec2::new(2.0, 2.0));
     #[cfg(feature = "physics-rapier")]
     let camera_target = initial_player_position;
@@ -314,9 +315,9 @@ fn setup(
     let table_material = materials.add(masked_material(table_image));
     let player_material = materials.add(masked_material(player_sheet));
 
-    // This is a true 3D 16 m surface chunk with the same 17 x 17, one-metre
-    // vertex layout used by TEUS's current heightfield contract. The sampled
-    // heights below are a deterministic lab placeholder, not TEUS geography.
+    // Render the bounded 3 x 3 window as independent 16 m chunks. Every chunk
+    // samples the same global height function, so adjacent border vertices
+    // match exactly. This remains synthetic Lab terrain, not TEUS geography.
     let terrain_material = materials.add(StandardMaterial {
         base_color: Color::srgb(0.37, 0.35, 0.27),
         perceptual_roughness: 1.0,
