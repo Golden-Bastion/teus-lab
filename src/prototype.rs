@@ -655,7 +655,9 @@ fn spawn_terrain_chunk(
         .id();
 
     #[cfg(feature = "physics-rapier")]
-    commands.entity(_entity).insert(SpatialTerrainChunk(coordinate));
+    commands
+        .entity(_entity)
+        .insert(SpatialTerrainChunk(coordinate));
 }
 
 struct TestHeightfieldGeometry {
@@ -810,10 +812,9 @@ fn sync_spatial_chunk_window(
         center.y as f32 * CHUNK_SIZE_METRES as f32,
     );
     if let Ok(entity) = collision_entities.single() {
-        commands.entity(entity).insert((
-            terrain_window_collider(center),
-            collision_transform,
-        ));
+        commands
+            .entity(entity)
+            .insert((terrain_window_collider(center), collision_transform));
     } else {
         spawn_spatial_terrain_collision(&mut commands, center);
     }
@@ -827,22 +828,15 @@ fn sync_spatial_chunk_window(
         }
     }
 
-    for chunk_z in center.y - TERRAIN_CHUNK_WINDOW_RADIUS
-        ..=center.y + TERRAIN_CHUNK_WINDOW_RADIUS
-    {
-        for chunk_x in center.x - TERRAIN_CHUNK_WINDOW_RADIUS
-            ..=center.x + TERRAIN_CHUNK_WINDOW_RADIUS
+    for chunk_z in center.y - TERRAIN_CHUNK_WINDOW_RADIUS..=center.y + TERRAIN_CHUNK_WINDOW_RADIUS {
+        for chunk_x in
+            center.x - TERRAIN_CHUNK_WINDOW_RADIUS..=center.x + TERRAIN_CHUNK_WINDOW_RADIUS
         {
             let coordinate = IVec2::new(chunk_x, chunk_z);
             if chunks.iter().any(|(_, chunk)| chunk.0 == coordinate) {
                 continue;
             }
-            spawn_terrain_chunk(
-                &mut commands,
-                &mut meshes,
-                &material.0,
-                coordinate,
-            );
+            spawn_terrain_chunk(&mut commands, &mut meshes, &material.0, coordinate);
         }
     }
 }
