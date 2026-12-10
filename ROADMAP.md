@@ -34,6 +34,7 @@
 - [x] Show the physics-course device/GPU and runtime physics telemetry layout in the spatial renderer.
 - [x] Report active terrain chunks, mesh geometry counts, and clearly scoped raw geometry-input payload estimates in the spatial diagnostics panel.
 - [x] Replace the fixed 60-frame FPS average with a one-second rolling window and report last-frame and 95th-percentile frame times.
+- [x] Add a spatial render-configuration/workload panel reporting output resolution, camera MSAA, shadow-map configuration, mesh-instance count, and referenced vertex-instance count; explicitly distinguish these values from GPU draw calls or timings.
 
 ## Next
 
@@ -46,6 +47,7 @@
 - [x] Configure Rapier's 60 Hz interpolated timestep and report actual executed physics steps, including catch-up substeps.
 - [ ] Verify selection persistence and experiment switching on Android.
 - [ ] Record representative Android runtime and performance observations for each experiment.
+- [ ] Add trustworthy CPU frame-stage and GPU timing instrumentation where Bevy/wgpu and the active Android driver expose it; do not substitute frame intervals or scene estimates for profiler measurements.
 - [ ] Revisit terrain-window CPU/GPU/memory costs after on-device traversal verification.
 
 ## Constraints
