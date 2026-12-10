@@ -17,6 +17,8 @@ The intended result is a genuinely three-dimensional world with a flexible three
 - Smooth deterministic placeholder elevations so terrain shape, depth, normals, and lighting can be inspected without introducing a second geography implementation.
 - Existing pixel-art props and animated actor planes are positioned using the same placeholder height function, keeping their ground anchors on the terrain.
 - A smooth player-follow camera preserves the flexible three-quarter orthographic framing; it does not rotate or snap to an isometric grid.
+- With `physics-rapier`, the spatial renderer uses the same scrollable top-right diagnostics-panel layout as the physics course: device/GPU information, FPS/frame time, Rapier step/simulation telemetry, player grounded/airborne state and position, and terrain residency.
+- Terrain diagnostics report active render chunks, mesh vertex/triangle counts, and approximate raw CPU geometry-input payload sizes for render meshes and the connected collider. They explicitly exclude engine/backend overhead and GPU allocations.
 - A directional light, bounded shadow cascade, nearest-neighbour image sampling, and a selectable no-shadow build remain in place.
 - With `physics-rapier`, the render chunks are paired with one connected 49 × 49 vertex / 48 × 48 m Rapier trimesh collider for the active window. The collider uses the same world-space height function and `FIX_INTERNAL_EDGES`, making render-chunk seams internal to one collider.
 - Rapier fixed colliders represent the terrain, a wall block, the table's smaller gameplay footprint, and the tree trunk.
@@ -37,7 +39,7 @@ This increment does not yet implement:
 - Local-origin rebasing; the prototype still uses floating-point world transforms and is not designed for unbounded travel.
 - Authored indoor/underground geometry, destructible structures, or water volumes.
 - Integration with TEUS runtime data or the production game renderer.
-- Representative Android performance, memory, or thermal measurements.
+- Native process/system memory metrics, GPU allocation measurements, and representative Android performance or thermal profiles. The current panel's raw geometry-input figures are estimates, not total memory usage.
 
 ## Device observations
 
@@ -45,8 +47,9 @@ On 9 December 2026, the owner reported that the shadow-enabled spatial renderer 
 
 ## Next technical sequence
 
-1. Validate camera follow, chunk transitions, shared-edge visuals, and grounded traversal on Android and desktop.
-2. Revisit the Android shadow-map memory failure and profile the previously observed low physics-course frame rate, separating render cost from Rapier step cost.
-3. Add predictive/asynchronous loading and local-origin rebasing only when the bounded window's behavior and resource costs are understood.
-4. Exercise the renderer with modular character layers and representative environment assets while measuring CPU/GPU/memory use on desktop and Android.
-5. Only after these contracts are proven, decide what can be adapted into TEUS. Do not copy Lab code into TEUS automatically.
+1. Verify grounding, obstacle collision, slopes, steps, and jumping on Android and desktop; the owner has already confirmed that the camera-follow and rolling chunk window work on-device.
+2. Revisit the Android shadow-map memory failure and profile the previously observed low physics-course frame rate, using the shared runtime telemetry to separate frame pacing from Rapier step cost.
+3. Add native process/system memory and GPU-resource metrics only where the platform/backend exposes trustworthy values; do not infer GPU memory from mesh payload estimates.
+4. Add predictive/asynchronous loading and local-origin rebasing only when the bounded window's behavior and resource costs are understood.
+5. Exercise the renderer with modular character layers and representative environment assets while measuring CPU/GPU/memory use on desktop and Android.
+6. Only after these contracts are proven, decide what can be adapted into TEUS. Do not copy Lab code into TEUS automatically.
