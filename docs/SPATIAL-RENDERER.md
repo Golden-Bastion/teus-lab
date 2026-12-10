@@ -16,8 +16,9 @@ The intended result is a genuinely three-dimensional world with a flexible three
 - A real indexed 3D triangle mesh with generated surface normals and UV coordinates.
 - Smooth deterministic placeholder elevations so terrain shape, depth, normals, and lighting can be inspected without introducing a second geography implementation.
 - Existing pixel-art props and animated actor planes are positioned using the same placeholder height function, keeping their ground anchors on the terrain.
-- A smooth player-follow camera preserves the flexible three-quarter orthographic framing; it does not rotate or snap to an isometric grid.
-- With `physics-rapier`, the spatial renderer uses the same scrollable top-right diagnostics-panel layout as the physics course: device/GPU information, FPS/frame time, Rapier step/simulation telemetry, player grounded/airborne state and position, and terrain residency.
+- A closer, smoothly following camera preserves the flexible three-quarter orthographic framing; it does not rotate or snap to an isometric grid.
+- With `physics-rapier`, the spatial renderer uses the same scrollable top-right diagnostics-panel layout as the physics course: device/GPU information, a one-second rolling FPS average, last-frame and 95th-percentile frame times, Rapier step/simulation telemetry, player grounded/airborne state and position, and terrain residency.
+- The simulation/real-time ratio reports whether physics time advances at the same rate as wall-clock time. A value near 1× is compatible with low render FPS because Rapier may execute multiple fixed steps between rendered frames.
 - Terrain diagnostics report active render chunks, mesh vertex/triangle counts, and approximate raw CPU geometry-input payload sizes for render meshes and the connected collider. They explicitly exclude engine/backend overhead and GPU allocations.
 - A directional light, bounded shadow cascade, nearest-neighbour image sampling, and a selectable no-shadow build remain in place.
 - With `physics-rapier`, the render chunks are paired with one connected 49 × 49 vertex / 48 × 48 m Rapier trimesh collider for the active window. The collider uses the same world-space height function and `FIX_INTERNAL_EDGES`, making render-chunk seams internal to one collider.
@@ -43,12 +44,16 @@ This increment does not yet implement:
 
 ## Device observations
 
-On 9 December 2026, the owner reported that the shadow-enabled spatial renderer crashed on the target Android device with a GPU out-of-memory failure. In the same testing period, the physics course remained launchable but averaged approximately 5 FPS. No GPU allocation breakdown or CPU/GPU profile was captured, so neither observation is attributed to one specific renderer or physics subsystem.
+On 9 December 2026, the owner reported that the shadow-enabled spatial renderer crashed on the target Android device with a GPU out-of-memory failure. In the same testing period, the physics course remained launchable but averaged approximately 5 FPS.
+
+On 10 December 2026, the owner reported that the spatial renderer averaged approximately 12 FPS on-device, while the reported simulated/real-time ratio remained at 1× without noticeable variation. The ratio means Rapier's simulated time was keeping pace with real time; it does not mean rendering was keeping up with the display refresh rate. No CPU/GPU profiler trace, allocation breakdown, or frame-time distribution was captured, so the low FPS is not attributed to a specific subsystem. This Lab observation is the reason the panel now displays a shorter rolling FPS average plus last-frame and 95th-percentile frame times.
+
+The owner also noted that the camera felt too distant and that the chunk-recycling boundary was visible. The Lab camera has since been brought closer. The visible chunk boundary is intentionally retained as a streaming diagnostic in this experiment; it is not an approved production-game presentation. TEUS should avoid visible chunk pop-in, but its production streaming/transition design remains a separate decision and must not inherit this Lab behavior by default.
 
 ## Next technical sequence
 
-1. Verify grounding, obstacle collision, slopes, steps, and jumping on Android and desktop; the owner has already confirmed that the camera-follow and rolling chunk window work on-device.
-2. Revisit the Android shadow-map memory failure and profile the previously observed low physics-course frame rate, using the shared runtime telemetry to separate frame pacing from Rapier step cost.
+1. Verify the closer camera framing, grounding, obstacle collision, slopes, steps, and jumping on Android and desktop.
+2. Revisit the Android shadow-map memory failure and profile the spatial renderer's approximately 12 FPS observation and the earlier physics-course result, using frame-time distribution and Rapier step cost to separate rendering/frame pacing from physics work.
 3. Add native process/system memory and GPU-resource metrics only where the platform/backend exposes trustworthy values; do not infer GPU memory from mesh payload estimates.
 4. Add predictive/asynchronous loading and local-origin rebasing only when the bounded window's behavior and resource costs are understood.
 5. Exercise the renderer with modular character layers and representative environment assets while measuring CPU/GPU/memory use on desktop and Android.
