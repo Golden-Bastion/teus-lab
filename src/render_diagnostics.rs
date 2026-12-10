@@ -12,9 +12,6 @@ use crate::{
     prototype::SpatialRenderConfigurationText,
 };
 
-#[derive(Component)]
-struct SpatialRenderDiagnosticsText;
-
 pub(crate) struct SpatialRenderDiagnosticsPlugin;
 
 impl Plugin for SpatialRenderDiagnosticsPlugin {
