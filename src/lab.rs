@@ -208,7 +208,9 @@ fn restart_experiment(active: Res<ActiveExperiment>, mut next: ResMut<NextState<
 }
 
 fn setup_navigation(mut commands: Commands, screen: Res<State<LabScreen>>) {
-    if *screen.get() != LabScreen::Physics {
+    let spatial_panel_managed_by_experiment =
+        *screen.get() == LabScreen::SpatialRenderer && cfg!(feature = "physics-rapier");
+    if *screen.get() != LabScreen::Physics && !spatial_panel_managed_by_experiment {
         crate::diagnostics::spawn_panel(&mut commands, false);
     }
     commands
