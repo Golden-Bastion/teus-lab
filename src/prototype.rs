@@ -43,6 +43,7 @@ const ATLAS_ROWS: usize = 8;
 const WALK_FRAME_DURATION_SECONDS: f32 = 0.12;
 const PATH_CYCLE_SECONDS: f32 = 8.0;
 const CAMERA_HEIGHT: f32 = 20.0;
+#[cfg(feature = "physics-rapier")]
 const CAMERA_FOLLOW_RESPONSE: f32 = 8.0;
 const TERRAIN_CHUNK_WINDOW_RADIUS: i32 = 1;
 #[cfg(target_os = "android")]
@@ -70,12 +71,15 @@ const SPATIAL_CHARACTER_MAX_SLOPE_ANGLE: f32 = 35.0_f32.to_radians();
 #[derive(Component)]
 struct SpatialCamera;
 
+#[cfg(feature = "physics-rapier")]
 #[derive(Component)]
 struct SpatialTerrainChunk(IVec2);
 
+#[cfg(feature = "physics-rapier")]
 #[derive(Resource)]
 struct SpatialTerrainMaterial(Handle<StandardMaterial>);
 
+#[cfg(feature = "physics-rapier")]
 #[derive(Resource, Default)]
 struct SpatialChunkWindow {
     center: IVec2,
@@ -272,6 +276,7 @@ fn setup(
     let sprite_rotation = Quat::from_rotation_y(PI * 0.25);
 
     commands.spawn(spatial_camera_bundle(camera_target));
+    #[cfg(feature = "physics-rapier")]
     commands.insert_resource(SpatialChunkWindow {
         center: IVec2::ZERO,
     });
@@ -311,6 +316,7 @@ fn setup(
         metallic: 0.0,
         ..default()
     });
+    #[cfg(feature = "physics-rapier")]
     commands.insert_resource(SpatialTerrainMaterial(terrain_material.clone()));
     for chunk_z in -TERRAIN_CHUNK_WINDOW_RADIUS..=TERRAIN_CHUNK_WINDOW_RADIUS {
         for chunk_x in -TERRAIN_CHUNK_WINDOW_RADIUS..=TERRAIN_CHUNK_WINDOW_RADIUS {
@@ -624,10 +630,9 @@ fn spawn_terrain_chunk(
         0.0,
         coordinate.y as f32 * CHUNK_SIZE_METRES as f32,
     );
-    let entity = commands
+    let _entity = commands
         .spawn((
             ExperimentEntity,
-            SpatialTerrainChunk(coordinate),
             Name::new(format!(
                 "16 m terrain chunk ({}, {})",
                 coordinate.x, coordinate.y
@@ -639,7 +644,8 @@ fn spawn_terrain_chunk(
         .id();
 
     #[cfg(feature = "physics-rapier")]
-    commands.entity(entity).insert((
+    commands.entity(_entity).insert((
+        SpatialTerrainChunk(coordinate),
         RigidBody::Fixed,
         Collider::trimesh_with_flags(
             geometry.vertices,
