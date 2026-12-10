@@ -28,7 +28,7 @@ fn setup_panel(mut commands: Commands) {
             Node {
                 position_type: PositionType::Absolute,
                 left: Val::Px(12.0),
-                top: Val::Px(62.0),
+                top: Val::Px(104.0),
                 width: Val::Px(300.0),
                 max_height: Val::Percent(42.0),
                 padding: UiRect::all(Val::Px(8.0)),
