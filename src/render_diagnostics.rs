@@ -85,7 +85,10 @@ fn update_panel(
         .map(|value| format!("{value:?}"))
         .unwrap_or_else(|_| "Unavailable".to_string());
 
-    let shadow_enabled = lights.iter().filter(|light| light.shadow_maps_enabled).count();
+    let shadow_enabled = lights
+        .iter()
+        .filter(|light| light.shadow_maps_enabled)
+        .count();
     let shadow_lights = lights.iter().count();
     let shadow_resolution = shadow_map
         .as_deref()
