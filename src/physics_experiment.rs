@@ -39,10 +39,15 @@ impl Plugin for PhysicsExperimentPlugin {
         backend::install(app);
         #[cfg(feature = "physics-rapier")]
         app.init_resource::<PhysicsRuntimeMetrics>()
+            .init_resource::<PhysicsMotionObservation>()
             .init_resource::<CharacterControlInput>()
             .add_systems(
                 Last,
-                update_physics_telemetry.run_if(in_state(LabScreen::Physics)),
+                update_physics_telemetry.run_if(physics_diagnostics_active),
+            )
+            .add_systems(
+                OnEnter(LabScreen::SpatialRenderer),
+                reset_spatial_physics_metrics,
             )
             .add_systems(
                 OnEnter(LabScreen::Physics),
@@ -217,7 +222,25 @@ struct PhysicsMotionObservation {
 }
 
 #[cfg(feature = "physics-rapier")]
+fn physics_diagnostics_active(screen: Res<State<LabScreen>>) -> bool {
+    matches!(
+        *screen.get(),
+        LabScreen::Physics | LabScreen::SpatialRenderer
+    )
+}
+
+#[cfg(feature = "physics-rapier")]
+fn reset_spatial_physics_metrics(
+    mut metrics: ResMut<PhysicsRuntimeMetrics>,
+    mut motion: ResMut<PhysicsMotionObservation>,
+) {
+    *metrics = PhysicsRuntimeMetrics::default();
+    *motion = PhysicsMotionObservation::default();
+}
+
+#[cfg(feature = "physics-rapier")]
 fn update_physics_telemetry(
+    screen: Res<State<LabScreen>>,
     real_time: Res<Time<Real>>,
     probe: Query<&Transform, With<PhysicsMotionProbe>>,
     mut metrics: ResMut<PhysicsRuntimeMetrics>,
@@ -268,8 +291,10 @@ fn update_physics_telemetry(
             .map(|elapsed| format!("floor contact: {elapsed:.2} s"))
             .unwrap_or_else(|| format!("falling: {:.2} s", now - started_at));
         format!("Probe Y: {height:.2} m | Vy: {speed}\n{fall_status}")
-    } else {
+    } else if *screen.get() == LabScreen::Physics {
         "Motion probe: unavailable".to_string()
+    } else {
+        String::new()
     };
 
     if now < motion.next_ui_update {
@@ -292,11 +317,17 @@ fn update_physics_telemetry(
         .simulated_time_ratio
         .map(|value| format!("{value:.2}x"))
         .unwrap_or_else(|| "n/a".to_string());
+    let probe_line = if probe_status.is_empty() {
+        String::new()
+    } else {
+        format!("\n{probe_status}")
+    };
     let content = format!(
-        "PHYSICS TELEMETRY\nFPS: {fps:.1} avg | Frame: {frame_ms:.2} ms\nSteps: {:.1}/s | Sim rate: {simulated_rate}\nStep cost: {:.3} ms avg\n{}\n{probe_status}",
+        "PHYSICS TELEMETRY\nFPS: {fps:.1} avg | Frame: {frame_ms:.2} ms\nSteps: {:.1}/s | Sim rate: {simulated_rate}\nStep cost: {:.3} ms avg\n{}{}",
         metrics.physics_steps_per_second,
         metrics.average_step_ms,
         backend::timestep_label(),
+        probe_line,
     );
 
     for mut label in &mut labels {

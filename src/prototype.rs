@@ -144,6 +144,10 @@ struct SpatialCharacterInput {
 #[derive(Component)]
 struct SpatialCharacterStatusText;
 
+#[cfg(feature = "physics-rapier")]
+#[derive(Component)]
+struct SpatialTerrainDiagnosticsText;
+
 #[derive(Component)]
 struct ShadowToggleLight;
 
@@ -162,6 +166,10 @@ impl Plugin for SpatialRendererPlugin {
 
         #[cfg(feature = "physics-rapier")]
         app.init_resource::<SpatialCharacterInput>()
+            .add_systems(
+                Update,
+                update_spatial_terrain_diagnostics.run_if(in_state(LabScreen::SpatialRenderer)),
+            )
             .add_systems(
                 OnEnter(LabScreen::SpatialRenderer),
                 setup_spatial_character_controls,
@@ -950,6 +958,57 @@ fn setup_spatial_character_controls(
 ) {
     *input = SpatialCharacterInput::default();
 
+    let panel_entity = crate::diagnostics::spawn_panel(&mut commands, true);
+    commands.entity(panel_entity).with_children(|panel| {
+        panel.spawn((
+            Text::new("SPATIAL CHARACTER"),
+            TextFont {
+                font_size: FontSize::Vh(1.45),
+                ..default()
+            },
+            TextColor(Color::srgb(0.76, 0.79, 0.82)),
+            Pickable::IGNORE,
+        ));
+        panel.spawn((
+            Text::new("Move: WASD / arrows | Jump: Space"),
+            TextFont {
+                font_size: FontSize::Vh(1.25),
+                ..default()
+            },
+            TextColor(Color::srgb(0.86, 0.88, 0.9)),
+            Pickable::IGNORE,
+        ));
+        panel.spawn((
+            Text::new("Spatial player: starting…"),
+            TextFont {
+                font_size: FontSize::Vh(1.25),
+                ..default()
+            },
+            TextColor(Color::srgb(0.9, 0.9, 0.88)),
+            SpatialCharacterStatusText,
+            Pickable::IGNORE,
+        ));
+        panel.spawn((
+            Text::new("TERRAIN RESIDENCY"),
+            TextFont {
+                font_size: FontSize::Vh(1.45),
+                ..default()
+            },
+            TextColor(Color::srgb(0.76, 0.79, 0.82)),
+            Pickable::IGNORE,
+        ));
+        panel.spawn((
+            Text::new("Collecting terrain diagnostics…"),
+            TextFont {
+                font_size: FontSize::Vh(1.2),
+                ..default()
+            },
+            TextColor(Color::srgb(0.86, 0.88, 0.9)),
+            SpatialTerrainDiagnosticsText,
+            Pickable::IGNORE,
+        ));
+    });
+
     commands
         .spawn((
             Node {
@@ -1046,39 +1105,49 @@ fn setup_spatial_character_controls(
                 Pickable::IGNORE,
             ));
         });
+}
 
-    commands
-        .spawn((
-            Node {
-                position_type: PositionType::Absolute,
-                right: Val::Px(16.0),
-                bottom: Val::Px(124.0),
-                max_width: Val::Px(220.0),
-                padding: UiRect::all(Val::Px(8.0)),
-                ..default()
-            },
-            BackgroundColor(Color::srgba(0.025, 0.03, 0.04, 0.82)),
-            LabUiEntity,
-        ))
-        .with_children(|status| {
-            status.spawn((
-                Text::new("Move: WASD / arrows | Jump: Space"),
-                TextFont {
-                    font_size: FontSize::Vh(1.3),
-                    ..default()
-                },
-                TextColor(Color::srgb(0.86, 0.88, 0.9)),
-            ));
-            status.spawn((
-                Text::new("Spatial player: starting…"),
-                TextFont {
-                    font_size: FontSize::Vh(1.3),
-                    ..default()
-                },
-                TextColor(Color::srgb(0.86, 0.88, 0.9)),
-                SpatialCharacterStatusText,
-            ));
-        });
+#[cfg(feature = "physics-rapier")]
+fn update_spatial_terrain_diagnostics(
+    time: Res<Time>,
+    mut refresh_elapsed: Local<f32>,
+    chunks: Query<(), With<SpatialTerrainChunk>>,
+    colliders: Query<(), With<SpatialTerrainCollision>>,
+    mut labels: Query<&mut Text, With<SpatialTerrainDiagnosticsText>>,
+) {
+    *refresh_elapsed += time.delta_secs();
+    if *refresh_elapsed < 0.1 {
+        return;
+    }
+    *refresh_elapsed = 0.0;
+
+    let chunk_count = chunks.iter().count();
+    let mesh_vertices_per_chunk = (CHUNK_SIZE_METRES + 1) * (CHUNK_SIZE_METRES + 1);
+    let mesh_triangles_per_chunk = CHUNK_SIZE_METRES * CHUNK_SIZE_METRES * 2;
+    let mesh_vertices = chunk_count * mesh_vertices_per_chunk;
+    let mesh_triangles = chunk_count * mesh_triangles_per_chunk;
+
+    // Approximate raw CPU-side attribute/index payload. This excludes Bevy
+    // asset overhead, renderer/GPU copies, and Rapier's internal acceleration
+    // structures; it is not a measurement of total memory consumption.
+    let mesh_bytes = chunk_count * (mesh_vertices_per_chunk * 32 + mesh_triangles_per_chunk * 12);
+    let collider_count = colliders.iter().count();
+    let collision_vertices = collider_count * (TERRAIN_WINDOW_SIZE_METRES + 1).pow(2);
+    let collision_triangles =
+        collider_count * TERRAIN_WINDOW_SIZE_METRES * TERRAIN_WINDOW_SIZE_METRES * 2;
+    let collider_bytes = collision_vertices * 12 + collision_triangles * 12;
+
+    let content = format!(
+        "Render chunks: {chunk_count}/9\nMesh: {mesh_vertices} vertices | {mesh_triangles} triangles\nRaw input estimate: mesh {:.1} KiB | collider {:.1} KiB\nGPU copies and engine/backend overhead excluded",
+        mesh_bytes as f64 / 1024.0,
+        collider_bytes as f64 / 1024.0,
+    );
+
+    for mut label in &mut labels {
+        if label.0 != content {
+            label.0.clone_from(&content);
+        }
+    }
 }
 
 #[cfg(feature = "physics-rapier")]
