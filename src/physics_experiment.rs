@@ -327,7 +327,11 @@ fn update_physics_telemetry(
         .collect::<Vec<_>>();
     sorted_frame_deltas.sort_unstable_by(f64::total_cmp);
     let p95_frame_ms = sorted_frame_deltas
-        .get((sorted_frame_deltas.len() * 95).div_ceil(100).saturating_sub(1))
+        .get(
+            (sorted_frame_deltas.len() * 95)
+                .div_ceil(100)
+                .saturating_sub(1),
+        )
         .copied()
         .unwrap_or_default()
         * 1000.0;
