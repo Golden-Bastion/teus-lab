@@ -24,8 +24,11 @@
 - [x] Add a Rapier fixed triangle-mesh collider from the same 17 × 17 heightfield geometry used by the renderer.
 - [x] Add fixed collision proxies for the wall, table footprint, and tree trunk.
 - [x] Add a controllable spatial capsule actor with Rapier's native character controller and desktop/touch inputs.
-- [ ] Verify grounding, obstacle collision, slopes, steps, jumping, and traversal on Android and desktop.
-- [ ] Establish camera follow/framing and adjacent-chunk continuity before implementing larger streaming windows.
+- [x] Add smooth player-follow camera framing while retaining the flexible three-quarter view.
+- [x] Generate adjacent chunk heights and normals from one world-space function so shared render boundaries line up exactly.
+- [x] Maintain a rolling 3 × 3 render-chunk window with bounded terrain entity residency.
+- [x] Use one connected 49 × 49 vertex Rapier terrain collider for the active window, keeping render-chunk seams internal to the collision mesh.
+- [ ] Verify grounding, obstacle collision, slopes, steps, jumping, chunk transitions, camera follow, and window recycling on Android and desktop.
 - [ ] Investigate the shadow-enabled Android GPU out-of-memory failure and profile the approximately 5 FPS physics-course observation.
 
 ## Next
@@ -39,6 +42,7 @@
 - [x] Configure Rapier's 60 Hz interpolated timestep and report actual executed physics steps, including catch-up substeps.
 - [ ] Verify selection persistence and experiment switching on Android.
 - [ ] Record representative Android runtime and performance observations for each experiment.
+- [ ] Revisit terrain-window CPU/GPU/memory costs after on-device traversal verification.
 
 ## Constraints
 
