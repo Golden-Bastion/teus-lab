@@ -148,10 +148,13 @@ const MOTION_PROBE_RADIUS: f32 = 0.35;
 struct PhysicsMotionProbe;
 
 #[cfg(feature = "physics-rapier")]
+const FRAME_DIAGNOSTIC_WINDOW_SECONDS: f64 = 1.0;
+
+#[cfg(feature = "physics-rapier")]
 #[derive(Resource, Default)]
 struct PhysicsRuntimeMetrics {
     step_started: Option<Instant>,
-    frame_deltas: VecDeque<f64>,
+    frame_deltas: VecDeque<(f64, f64)>,
     window_elapsed: f64,
     window_step_count: u64,
     window_simulated_seconds: f64,
@@ -248,15 +251,19 @@ fn update_physics_telemetry(
     mut labels: Query<&mut Text, With<PhysicsTelemetryText>>,
 ) {
     let frame_delta = real_time.delta_secs_f64();
+    let now = real_time.elapsed_secs_f64();
     if frame_delta > 0.0 {
-        metrics.frame_deltas.push_back(frame_delta);
-        while metrics.frame_deltas.len() > 60 {
+        metrics.frame_deltas.push_back((now, frame_delta));
+        while metrics
+            .frame_deltas
+            .front()
+            .is_some_and(|(sample_time, _)| now - *sample_time > FRAME_DIAGNOSTIC_WINDOW_SECONDS)
+        {
             metrics.frame_deltas.pop_front();
         }
     }
     metrics.update_window(frame_delta);
 
-    let now = real_time.elapsed_secs_f64();
     let probe_status = if let Some(transform) = probe.iter().next() {
         let height = f64::from(transform.translation.y);
         let started_at = *motion.started_at.get_or_insert(now);
@@ -302,17 +309,28 @@ fn update_physics_telemetry(
     }
     motion.next_ui_update = now + 0.1;
 
-    let average_frame_seconds = if metrics.frame_deltas.is_empty() {
-        0.0
+    let total_frame_seconds = metrics
+        .frame_deltas
+        .iter()
+        .map(|(_, delta)| *delta)
+        .sum::<f64>();
+    let fps = if total_frame_seconds > 0.0 {
+        metrics.frame_deltas.len() as f64 / total_frame_seconds
     } else {
-        metrics.frame_deltas.iter().sum::<f64>() / metrics.frame_deltas.len() as f64
-    };
-    let fps = if average_frame_seconds > 0.0 {
-        1.0 / average_frame_seconds
-    } else {
         0.0
     };
-    let frame_ms = average_frame_seconds * 1000.0;
+    let last_frame_ms = frame_delta * 1000.0;
+    let mut sorted_frame_deltas = metrics
+        .frame_deltas
+        .iter()
+        .map(|(_, delta)| *delta)
+        .collect::<Vec<_>>();
+    sorted_frame_deltas.sort_unstable_by(f64::total_cmp);
+    let p95_frame_ms = sorted_frame_deltas
+        .get((sorted_frame_deltas.len() * 95).div_ceil(100).saturating_sub(1))
+        .copied()
+        .unwrap_or_default()
+        * 1000.0;
     let simulated_rate = metrics
         .simulated_time_ratio
         .map(|value| format!("{value:.2}x"))
@@ -323,7 +341,7 @@ fn update_physics_telemetry(
         format!("\n{probe_status}")
     };
     let content = format!(
-        "PHYSICS TELEMETRY\nFPS: {fps:.1} avg | Frame: {frame_ms:.2} ms\nSteps: {:.1}/s | Sim rate: {simulated_rate}\nStep cost: {:.3} ms avg\n{}{}",
+        "PHYSICS TELEMETRY\nFPS: {fps:.1} avg (1s) | Last: {last_frame_ms:.1} ms | P95: {p95_frame_ms:.1} ms\nSteps: {:.1}/s | Sim/real: {simulated_rate}\nStep cost: {:.3} ms avg\n{}{}",
         metrics.physics_steps_per_second,
         metrics.average_step_ms,
         backend::timestep_label(),
