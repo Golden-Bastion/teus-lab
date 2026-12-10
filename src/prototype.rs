@@ -36,7 +36,6 @@ use crate::lab::LabUiEntity;
 use crate::lab::{ExperimentEntity, LabScreen};
 
 const CHUNK_SIZE_METRES: usize = 16;
-const HEIGHTFIELD_SAMPLES_PER_AXIS: usize = CHUNK_SIZE_METRES + 1;
 const CHUNK_HALF_EXTENT: f32 = CHUNK_SIZE_METRES as f32 * 0.5;
 const ATLAS_COLUMNS: usize = 6;
 const ATLAS_ROWS: usize = 8;
