@@ -19,7 +19,7 @@
 
 ## Current spatial renderer increment
 
-- [x] Replace the flat 8 × 8 tile-grid floor with a genuine 16 × 16 m 3D surface chunk, using the TEUS-aligned 17 × 17 one-metre heightfield mesh layout and sampled terrain anchors for existing pixel-art props/actors.
+- [x] Replace the flat 8 × 8 tile-grid floor with a 3 × 3 window of genuine 16 × 16 m 3D surface chunks, each using the TEUS-aligned 17 × 17 one-metre heightfield layout and sampled terrain anchors for existing pixel-art props/actors.
 - [x] Remove the superseded physics comparison backend and retain Rapier as the only optional physics implementation.
 - [x] Add one connected 49 × 49 vertex Rapier terrain collider for the active 3 × 3 render window, using the same world-space height function and internal-edge correction.
 - [x] Add fixed collision proxies for the wall, table footprint, and tree trunk.
@@ -27,7 +27,6 @@
 - [x] Add smooth player-follow camera framing while retaining the flexible three-quarter view.
 - [x] Generate adjacent chunk heights and normals from one world-space function so shared render boundaries line up exactly.
 - [x] Maintain a rolling 3 × 3 render-chunk window with bounded terrain entity residency.
-- [x] Use one connected 49 × 49 vertex Rapier terrain collider for the active window, keeping render-chunk seams internal to the collision mesh.
 - [ ] Verify grounding, obstacle collision, slopes, steps, jumping, chunk transitions, camera follow, and window recycling on Android and desktop.
 - [ ] Investigate the shadow-enabled Android GPU out-of-memory failure and profile the approximately 5 FPS physics-course observation.
 
