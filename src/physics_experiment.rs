@@ -43,11 +43,7 @@ impl Plugin for PhysicsExperimentPlugin {
             .init_resource::<CharacterControlInput>()
             .add_systems(
                 Last,
-                update_physics_telemetry.run_if(in_state(LabScreen::Physics)),
-            )
-            .add_systems(
-                Last,
-                update_physics_telemetry.run_if(in_state(LabScreen::SpatialRenderer)),
+                update_physics_telemetry.run_if(physics_diagnostics_active),
             )
             .add_systems(
                 OnEnter(LabScreen::SpatialRenderer),
@@ -223,6 +219,14 @@ struct PhysicsMotionObservation {
     vertical_speed: Option<f64>,
     impact_after: Option<f64>,
     next_ui_update: f64,
+}
+
+#[cfg(feature = "physics-rapier")]
+fn physics_diagnostics_active(screen: Res<State<LabScreen>>) -> bool {
+    matches!(
+        *screen.get(),
+        LabScreen::Physics | LabScreen::SpatialRenderer
+    )
 }
 
 #[cfg(feature = "physics-rapier")]
