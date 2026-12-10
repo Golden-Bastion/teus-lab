@@ -27,12 +27,15 @@
 - [x] Add smooth player-follow camera framing while retaining the flexible three-quarter view.
 - [x] Generate adjacent chunk heights and normals from one world-space function so shared render boundaries line up exactly.
 - [x] Maintain a rolling 3 × 3 render-chunk window with bounded terrain entity residency.
-- [ ] Verify grounding, obstacle collision, slopes, steps, jumping, chunk transitions, camera follow, and window recycling on Android and desktop.
+- [x] Verify camera follow, chunk transitions, and bounded-window recycling on Android; the owner built and installed the change and confirmed it works.
+- [ ] Verify grounding, obstacle collision, slopes, steps, and jumping on Android and desktop.
 - [ ] Investigate the shadow-enabled Android GPU out-of-memory failure and profile the approximately 5 FPS physics-course observation.
+- [x] Show the physics-course device/GPU and runtime physics telemetry layout in the spatial renderer.
+- [x] Report active terrain chunks, mesh geometry counts, and clearly scoped raw geometry-input payload estimates in the spatial diagnostics panel.
 
 ## Next
 
-- [ ] Extend runtime observation with broader resource/memory metrics where supported.
+- [ ] Extend runtime observation with native process/system memory and GPU-resource metrics where supported; current terrain geometry estimates are not total memory measurements.
 - [ ] Add scenario registration within experiments for repeatable test cases.
 - [x] Compare character movement using Rapier's native kinematic character controller with desktop keyboard and Android touch controls; the owner selected Rapier for the Lab.
 - [x] Add character grounded/airborne and position readout; reduce physics diagnostics text to viewport-relative sizing.
