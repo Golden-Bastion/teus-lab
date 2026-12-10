@@ -181,7 +181,7 @@ pub(crate) fn spawn_panel(commands: &mut Commands, include_physics: bool) -> Ent
             panel.spawn((
                 Text::new("DEVICE  Detecting device…\nGRAPHICS  Initializing renderer…"),
                 TextFont {
-                    font_size: FontSize::Vh(1.4),
+                    font_size: FontSize::Vh(1.5),
                     ..default()
                 },
                 TextColor(Color::srgb(0.72, 0.75, 0.78)),
