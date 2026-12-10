@@ -21,6 +21,7 @@ The intended result is a genuinely three-dimensional world with a flexible three
 - The simulation/real-time ratio reports whether physics time advances at the same rate as wall-clock time. A value near 1× is compatible with low render FPS because Rapier may execute multiple fixed steps between rendered frames.
 - Terrain diagnostics report active render chunks, mesh vertex/triangle counts, and approximate raw CPU geometry-input payload sizes for render meshes and the connected collider. They explicitly exclude engine/backend overhead and GPU allocations.
 - A directional light, bounded shadow cascade, nearest-neighbour image sampling, and a selectable no-shadow build remain in place.
+- A separate spatial render-workload panel reports physical output resolution/scale factor, camera MSAA, shadow enablement/map size, mesh-instance count, and referenced vertex-instance count. Mesh instances are not GPU draw calls, and the panel does not present frame intervals or scene estimates as CPU/GPU profiler timings.
 - With `physics-rapier`, the render chunks are paired with one connected 49 × 49 vertex / 48 × 48 m Rapier trimesh collider for the active window. The collider uses the same world-space height function and `FIX_INTERNAL_EDGES`, making render-chunk seams internal to one collider.
 - Rapier fixed colliders represent the terrain, a wall block, the table's smaller gameplay footprint, and the tree trunk.
 - A controllable capsule player uses Rapier's native kinematic character controller, desktop keyboard input, and Android touch controls. The default build omits these physics components and controls.
@@ -40,7 +41,7 @@ This increment does not yet implement:
 - Local-origin rebasing; the prototype still uses floating-point world transforms and is not designed for unbounded travel.
 - Authored indoor/underground geometry, destructible structures, or water volumes.
 - Integration with TEUS runtime data or the production game renderer.
-- Native process/system memory metrics, GPU allocation measurements, and representative Android performance or thermal profiles. The current panel's raw geometry-input figures are estimates, not total memory usage.
+- Native process/system memory metrics, GPU allocation measurements, CPU render-stage timings, GPU execution timings, and representative Android performance or thermal profiles. The current panel's raw geometry-input figures are estimates, not total memory usage.
 
 ## Device observations
 
@@ -54,7 +55,8 @@ The owner also noted that the camera felt too distant and that the chunk-recycli
 
 1. Verify the closer camera framing, grounding, obstacle collision, slopes, steps, and jumping on Android and desktop.
 2. Revisit the Android shadow-map memory failure and profile the spatial renderer's approximately 12 FPS observation and the earlier physics-course result, using frame-time distribution and Rapier step cost to separate rendering/frame pacing from physics work.
-3. Add native process/system memory and GPU-resource metrics only where the platform/backend exposes trustworthy values; do not infer GPU memory from mesh payload estimates.
-4. Add predictive/asynchronous loading and local-origin rebasing only when the bounded window's behavior and resource costs are understood.
-5. Exercise the renderer with modular character layers and representative environment assets while measuring CPU/GPU/memory use on desktop and Android.
+3. Add CPU render-stage and GPU execution timings only through supported profiler instrumentation; do not infer either from frame intervals or scene counts.
+4. Add native process/system memory and GPU-resource metrics only where the platform/backend exposes trustworthy values; do not infer GPU memory from mesh payload estimates.
+5. Add predictive/asynchronous loading and local-origin rebasing only when the bounded window's behavior and resource costs are understood.
+6. Exercise the renderer with modular character layers and representative environment assets while measuring CPU/GPU/memory use on desktop and Android.
 6. Only after these contracts are proven, decide what can be adapted into TEUS. Do not copy Lab code into TEUS automatically.
