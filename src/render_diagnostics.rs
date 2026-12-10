@@ -54,14 +54,14 @@ fn setup_panel(mut commands: Commands) {
 }
 
 #[derive(SystemParam)]
-struct RenderDiagnosticsParams<'w> {
-    windows: Query<'w, 'w, &'static Window, With<PrimaryWindow>>,
-    cameras: Query<'w, 'w, &'static Msaa, With<Camera3d>>,
-    lights: Query<'w, 'w, &'static DirectionalLight>,
-    mesh_instances: Query<'w, 'w, &'static Mesh3d>,
+struct RenderDiagnosticsParams<'w, 's> {
+    windows: Query<'w, 's, &'static Window, With<PrimaryWindow>>,
+    cameras: Query<'w, 's, &'static Msaa, With<Camera3d>>,
+    lights: Query<'w, 's, &'static DirectionalLight>,
+    mesh_instances: Query<'w, 's, &'static Mesh3d>,
     meshes: Res<'w, Assets<Mesh>>,
     shadow_map: Option<Res<'w, DirectionalLightShadowMap>>,
-    labels: Query<'w, 'w, &'static mut Text, With<SpatialRenderDiagnosticsText>>,
+    labels: Query<'w, 's, &'static mut Text, With<SpatialRenderDiagnosticsText>>,
 }
 
 fn update_panel(
