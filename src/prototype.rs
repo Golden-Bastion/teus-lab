@@ -36,13 +36,18 @@ use crate::lab::LabUiEntity;
 use crate::lab::{ExperimentEntity, LabScreen};
 
 const CHUNK_SIZE_METRES: usize = 16;
-const HEIGHTFIELD_SAMPLES_PER_AXIS: usize = CHUNK_SIZE_METRES + 1;
 const CHUNK_HALF_EXTENT: f32 = CHUNK_SIZE_METRES as f32 * 0.5;
 const ATLAS_COLUMNS: usize = 6;
 const ATLAS_ROWS: usize = 8;
 const WALK_FRAME_DURATION_SECONDS: f32 = 0.12;
 const PATH_CYCLE_SECONDS: f32 = 8.0;
 const CAMERA_HEIGHT: f32 = 20.0;
+#[cfg(feature = "physics-rapier")]
+const CAMERA_FOLLOW_RESPONSE: f32 = 8.0;
+const TERRAIN_CHUNK_WINDOW_RADIUS: i32 = 1;
+#[cfg(feature = "physics-rapier")]
+const TERRAIN_WINDOW_SIZE_METRES: usize =
+    CHUNK_SIZE_METRES * (TERRAIN_CHUNK_WINDOW_RADIUS as usize * 2 + 1);
 #[cfg(target_os = "android")]
 const SHADOW_MAP_RESOLUTION: usize = 1_024;
 #[cfg(not(target_os = "android"))]
@@ -64,6 +69,27 @@ const SPATIAL_CHARACTER_JUMP_SPEED: f32 = 5.2;
 const SPATIAL_CHARACTER_GRAVITY: f32 = 18.0;
 #[cfg(feature = "physics-rapier")]
 const SPATIAL_CHARACTER_MAX_SLOPE_ANGLE: f32 = 35.0_f32.to_radians();
+
+#[derive(Component)]
+struct SpatialCamera;
+
+#[cfg(feature = "physics-rapier")]
+#[derive(Component)]
+struct SpatialTerrainChunk(IVec2);
+
+#[cfg(feature = "physics-rapier")]
+#[derive(Component)]
+struct SpatialTerrainCollision;
+
+#[cfg(feature = "physics-rapier")]
+#[derive(Resource)]
+struct SpatialTerrainMaterial(Handle<StandardMaterial>);
+
+#[cfg(feature = "physics-rapier")]
+#[derive(Resource, Default)]
+struct SpatialChunkWindow {
+    center: IVec2,
+}
 
 #[derive(Component)]
 struct AnimatedActor {
@@ -151,9 +177,12 @@ impl Plugin for SpatialRendererPlugin {
                 Update,
                 (
                     move_spatial_character,
+                    sync_spatial_chunk_window,
+                    follow_spatial_camera,
                     animate_spatial_character,
                     update_spatial_character_status,
                 )
+                    .chain()
                     .run_if(in_state(LabScreen::SpatialRenderer)),
             );
     }
@@ -209,9 +238,10 @@ fn android_game_root() -> Result<PathBuf, String> {
     Ok(PathBuf::from(root))
 }
 
-fn spatial_camera_bundle(camera_position: Vec3) -> impl Bundle {
+fn spatial_camera_bundle(camera_target: Vec3) -> impl Bundle {
     (
         ExperimentEntity,
+        SpatialCamera,
         Camera3d::default(),
         IsDefaultUiCamera,
         // Bevy's default camera tonemapper depends on optional LUT assets that
@@ -224,7 +254,8 @@ fn spatial_camera_bundle(camera_position: Vec3) -> impl Bundle {
             ..OrthographicProjection::default_3d()
         }),
         Msaa::Off,
-        Transform::from_translation(camera_position).looking_at(Vec3::ZERO, Vec3::Y),
+        Transform::from_translation(camera_target + Vec3::new(14.0, 18.0, 14.0))
+            .looking_at(camera_target, Vec3::Y),
     )
 }
 
@@ -243,10 +274,19 @@ fn setup(
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
 ) {
-    let camera_position = Vec3::new(14.0, 18.0, 14.0);
+    #[cfg(feature = "physics-rapier")]
+    let initial_player_position = terrain_world_position(Vec2::new(2.0, 2.0));
+    #[cfg(feature = "physics-rapier")]
+    let camera_target = initial_player_position;
+    #[cfg(not(feature = "physics-rapier"))]
+    let camera_target = Vec3::ZERO;
     let sprite_rotation = Quat::from_rotation_y(PI * 0.25);
 
-    commands.spawn(spatial_camera_bundle(camera_position));
+    commands.spawn(spatial_camera_bundle(camera_target));
+    #[cfg(feature = "physics-rapier")]
+    commands.insert_resource(SpatialChunkWindow {
+        center: IVec2::ZERO,
+    });
 
     // Keep one directional light and a bounded cascade budget. L toggles its
     // shadow maps for a direct comparison against the same scene without them.
@@ -274,36 +314,29 @@ fn setup(
     let table_material = materials.add(masked_material(table_image));
     let player_material = materials.add(masked_material(player_sheet));
 
-    // This is a true 3D 16 m surface chunk with the same 17 x 17, one-metre
-    // vertex layout used by TEUS's current heightfield contract. The sampled
-    // heights below are a deterministic lab placeholder, not TEUS geography.
-    let terrain_geometry = test_heightfield_geometry();
+    // Render the bounded 3 x 3 window as independent 16 m chunks. Every chunk
+    // samples the same global height function, so adjacent border vertices
+    // match exactly. This remains synthetic Lab terrain, not TEUS geography.
     let terrain_material = materials.add(StandardMaterial {
         base_color: Color::srgb(0.37, 0.35, 0.27),
         perceptual_roughness: 1.0,
         metallic: 0.0,
         ..default()
     });
-    commands.spawn((
-        ExperimentEntity,
-        Name::new("16 m test surface chunk"),
-        Mesh3d(meshes.add(build_test_heightfield(&terrain_geometry))),
-        MeshMaterial3d(terrain_material),
-        Transform::default(),
-    ));
     #[cfg(feature = "physics-rapier")]
-    commands.spawn((
-        ExperimentEntity,
-        Name::new("16 m test surface collision"),
-        RigidBody::Fixed,
-        Collider::trimesh_with_flags(
-            terrain_geometry.vertices.clone(),
-            terrain_geometry.triangles.clone(),
-            TriMeshFlags::FIX_INTERNAL_EDGES,
-        )
-        .expect("The spatial test heightfield must form a valid Rapier triangle mesh"),
-        Transform::default(),
-    ));
+    commands.insert_resource(SpatialTerrainMaterial(terrain_material.clone()));
+    for chunk_z in -TERRAIN_CHUNK_WINDOW_RADIUS..=TERRAIN_CHUNK_WINDOW_RADIUS {
+        for chunk_x in -TERRAIN_CHUNK_WINDOW_RADIUS..=TERRAIN_CHUNK_WINDOW_RADIUS {
+            spawn_terrain_chunk(
+                &mut commands,
+                &mut meshes,
+                &terrain_material,
+                IVec2::new(chunk_x, chunk_z),
+            );
+        }
+    }
+    #[cfg(feature = "physics-rapier")]
+    spawn_spatial_terrain_collision(&mut commands, IVec2::ZERO);
 
     // A wall is represented as a horizontal top and separate vertical face
     // pieces. The depth buffer, not hand-authored sprite Z values, resolves
@@ -419,12 +452,12 @@ fn setup(
         atlas_frames.east,
         atlas_frames.west,
         player_material,
-        terrain_world_position(Vec2::new(2.0, 2.0)),
+        initial_player_position,
         sprite_rotation,
     );
 
     info!(
-        "Spatial renderer foundation: 16 m heightfield chunk (17 x 17 samples), pixel-art props and actors; L toggles directional-light shadow maps."
+        "Spatial renderer: rolling 3 x 3 terrain window of 16 m chunks with shared world-space height samples; L toggles directional-light shadow maps."
     );
 }
 
@@ -582,8 +615,48 @@ fn grid_to_world(grid_position: Vec2) -> Vec3 {
 
 fn terrain_world_position(grid_position: Vec2) -> Vec3 {
     let mut position = grid_to_world(grid_position);
-    position.y = test_terrain_height(grid_position.x, grid_position.y);
+    position.y = test_terrain_height(position.x, position.z);
     position
+}
+
+#[cfg(feature = "physics-rapier")]
+fn terrain_chunk_coordinate(world_position: Vec3) -> IVec2 {
+    let chunk_size = CHUNK_SIZE_METRES as f32;
+    IVec2::new(
+        ((world_position.x + CHUNK_HALF_EXTENT) / chunk_size).floor() as i32,
+        ((world_position.z + CHUNK_HALF_EXTENT) / chunk_size).floor() as i32,
+    )
+}
+
+fn spawn_terrain_chunk(
+    commands: &mut Commands,
+    meshes: &mut Assets<Mesh>,
+    material: &Handle<StandardMaterial>,
+    coordinate: IVec2,
+) {
+    let geometry = test_heightfield_geometry(coordinate, CHUNK_SIZE_METRES);
+    let chunk_translation = Vec3::new(
+        coordinate.x as f32 * CHUNK_SIZE_METRES as f32,
+        0.0,
+        coordinate.y as f32 * CHUNK_SIZE_METRES as f32,
+    );
+    let _entity = commands
+        .spawn((
+            ExperimentEntity,
+            Name::new(format!(
+                "16 m terrain chunk ({}, {})",
+                coordinate.x, coordinate.y
+            )),
+            Mesh3d(meshes.add(build_test_heightfield(&geometry))),
+            MeshMaterial3d(material.clone()),
+            Transform::from_translation(chunk_translation),
+        ))
+        .id();
+
+    #[cfg(feature = "physics-rapier")]
+    commands
+        .entity(_entity)
+        .insert(SpatialTerrainChunk(coordinate));
 }
 
 struct TestHeightfieldGeometry {
@@ -593,46 +666,45 @@ struct TestHeightfieldGeometry {
     triangles: Vec<[u32; 3]>,
 }
 
-fn test_heightfield_geometry() -> TestHeightfieldGeometry {
-    let vertex_count = HEIGHTFIELD_SAMPLES_PER_AXIS * HEIGHTFIELD_SAMPLES_PER_AXIS;
+fn test_heightfield_geometry(
+    chunk_coordinate: IVec2,
+    size_metres: usize,
+) -> TestHeightfieldGeometry {
+    let sample_count = size_metres + 1;
+    let half_extent = size_metres as f32 * 0.5;
+    let vertex_count = sample_count * sample_count;
     let mut vertices = Vec::with_capacity(vertex_count);
     let mut normals = Vec::with_capacity(vertex_count);
     let mut uvs = Vec::with_capacity(vertex_count);
 
-    for z in 0..HEIGHTFIELD_SAMPLES_PER_AXIS {
-        for x in 0..HEIGHTFIELD_SAMPLES_PER_AXIS {
+    for z in 0..sample_count {
+        for x in 0..sample_count {
             let sample_x = x as f32;
             let sample_z = z as f32;
-            let height = test_terrain_height(sample_x, sample_z);
-            let slope_x = test_terrain_height(sample_x + 0.25, sample_z)
-                - test_terrain_height(sample_x - 0.25, sample_z);
-            let slope_z = test_terrain_height(sample_x, sample_z + 0.25)
-                - test_terrain_height(sample_x, sample_z - 0.25);
+            let local_x = sample_x - half_extent;
+            let local_z = sample_z - half_extent;
+            let world_x = chunk_coordinate.x as f32 * CHUNK_SIZE_METRES as f32 + local_x;
+            let world_z = chunk_coordinate.y as f32 * CHUNK_SIZE_METRES as f32 + local_z;
+            let height = test_terrain_height(world_x, world_z);
+            let slope_x = test_terrain_height(world_x + 0.25, world_z)
+                - test_terrain_height(world_x - 0.25, world_z);
+            let slope_z = test_terrain_height(world_x, world_z + 0.25)
+                - test_terrain_height(world_x, world_z - 0.25);
             let normal = Vec3::new(-slope_x, 0.5, -slope_z).normalize();
 
-            vertices.push(Vec3::new(
-                sample_x - CHUNK_HALF_EXTENT,
-                height,
-                sample_z - CHUNK_HALF_EXTENT,
-            ));
+            vertices.push(Vec3::new(local_x, height, local_z));
             normals.push(normal);
-            uvs.push([
-                sample_x / CHUNK_SIZE_METRES as f32,
-                sample_z / CHUNK_SIZE_METRES as f32,
-            ]);
+            uvs.push([sample_x / size_metres as f32, sample_z / size_metres as f32]);
         }
     }
 
-    let mut triangles = Vec::with_capacity(CHUNK_SIZE_METRES * CHUNK_SIZE_METRES * 2);
-    for z in 0..CHUNK_SIZE_METRES {
-        for x in 0..CHUNK_SIZE_METRES {
-            let top_left = (z * HEIGHTFIELD_SAMPLES_PER_AXIS + x) as u32;
-            let bottom_left = top_left + HEIGHTFIELD_SAMPLES_PER_AXIS as u32;
+    let mut triangles = Vec::with_capacity(size_metres * size_metres * 2);
+    for z in 0..size_metres {
+        for x in 0..size_metres {
+            let top_left = (z * sample_count + x) as u32;
+            let bottom_left = top_left + sample_count as u32;
             let top_right = top_left + 1;
             let bottom_right = bottom_left + 1;
-
-            // Both triangles wind toward +Y, so the terrain is a visible top
-            // surface from the three-quarter camera.
             triangles.extend_from_slice(&[
                 [top_left, bottom_left, top_right],
                 [top_right, bottom_left, bottom_right],
@@ -646,6 +718,36 @@ fn test_heightfield_geometry() -> TestHeightfieldGeometry {
         uvs,
         triangles,
     }
+}
+
+#[cfg(feature = "physics-rapier")]
+fn terrain_window_collider(center: IVec2) -> Collider {
+    // A single connected collider spans the active render window. This keeps
+    // chunk boundaries internal to the trimesh instead of exposing a separate
+    // collider edge at every 16 m render-chunk seam.
+    let geometry = test_heightfield_geometry(center, TERRAIN_WINDOW_SIZE_METRES);
+    Collider::trimesh_with_flags(
+        geometry.vertices,
+        geometry.triangles,
+        TriMeshFlags::FIX_INTERNAL_EDGES,
+    )
+    .expect("The active spatial terrain window must form a valid Rapier triangle mesh")
+}
+
+#[cfg(feature = "physics-rapier")]
+fn spawn_spatial_terrain_collision(commands: &mut Commands, center: IVec2) {
+    commands.spawn((
+        ExperimentEntity,
+        SpatialTerrainCollision,
+        Name::new("Continuous 3 x 3 terrain collision window"),
+        RigidBody::Fixed,
+        terrain_window_collider(center),
+        Transform::from_xyz(
+            center.x as f32 * CHUNK_SIZE_METRES as f32,
+            0.0,
+            center.y as f32 * CHUNK_SIZE_METRES as f32,
+        ),
+    ));
 }
 
 fn build_test_heightfield(geometry: &TestHeightfieldGeometry) -> Mesh {
@@ -676,13 +778,90 @@ fn build_test_heightfield(geometry: &TestHeightfieldGeometry) -> Mesh {
     mesh
 }
 
-fn test_terrain_height(sample_x: f32, sample_z: f32) -> f32 {
-    // Smooth deterministic undulation makes elevation and depth visible
-    // without introducing a second terrain-generation implementation.
-    let world_x = sample_x - CHUNK_HALF_EXTENT;
-    let world_z = sample_z - CHUNK_HALF_EXTENT;
+fn test_terrain_height(world_x: f32, world_z: f32) -> f32 {
+    // One global deterministic function means adjacent chunks sample the
+    // exact same height and normal at their shared boundary vertices.
     0.24 * (world_x * 0.19).sin() * (world_z * 0.16).cos()
         + 0.12 * ((world_x + world_z) * 0.23).cos()
+}
+
+#[cfg(feature = "physics-rapier")]
+fn sync_spatial_chunk_window(
+    mut commands: Commands,
+    mut meshes: ResMut<Assets<Mesh>>,
+    material: Res<SpatialTerrainMaterial>,
+    mut window: ResMut<SpatialChunkWindow>,
+    player: Query<&Transform, With<SpatialCharacter>>,
+    chunks: Query<(Entity, &SpatialTerrainChunk)>,
+    collision_entities: Query<Entity, With<SpatialTerrainCollision>>,
+) {
+    let Ok(player_transform) = player.single() else {
+        return;
+    };
+
+    let center = terrain_chunk_coordinate(player_transform.translation);
+    if center == window.center {
+        return;
+    }
+    window.center = center;
+
+    let collision_transform = Transform::from_xyz(
+        center.x as f32 * CHUNK_SIZE_METRES as f32,
+        0.0,
+        center.y as f32 * CHUNK_SIZE_METRES as f32,
+    );
+    if let Ok(entity) = collision_entities.single() {
+        commands
+            .entity(entity)
+            .insert((terrain_window_collider(center), collision_transform));
+    } else {
+        spawn_spatial_terrain_collision(&mut commands, center);
+    }
+
+    for (entity, chunk) in &chunks {
+        let distance = chunk.0 - center;
+        if distance.x.abs() > TERRAIN_CHUNK_WINDOW_RADIUS
+            || distance.y.abs() > TERRAIN_CHUNK_WINDOW_RADIUS
+        {
+            commands.entity(entity).despawn();
+        }
+    }
+
+    for chunk_z in center.y - TERRAIN_CHUNK_WINDOW_RADIUS..=center.y + TERRAIN_CHUNK_WINDOW_RADIUS {
+        for chunk_x in
+            center.x - TERRAIN_CHUNK_WINDOW_RADIUS..=center.x + TERRAIN_CHUNK_WINDOW_RADIUS
+        {
+            let coordinate = IVec2::new(chunk_x, chunk_z);
+            if chunks.iter().any(|(_, chunk)| chunk.0 == coordinate) {
+                continue;
+            }
+            spawn_terrain_chunk(&mut commands, &mut meshes, &material.0, coordinate);
+        }
+    }
+}
+
+#[cfg(feature = "physics-rapier")]
+fn follow_spatial_camera(
+    time: Res<Time>,
+    characters: Query<&Transform, With<SpatialCharacter>>,
+    mut cameras: Query<&mut Transform, (With<SpatialCamera>, Without<SpatialCharacter>)>,
+) {
+    let Ok(character) = characters.single() else {
+        return;
+    };
+    let Ok(mut camera) = cameras.single_mut() else {
+        return;
+    };
+
+    let focus = character.translation + Vec3::Y * 0.65;
+    let desired_translation = focus + Vec3::new(14.0, 18.0, 14.0);
+    let desired_rotation = Transform::from_translation(desired_translation)
+        .looking_at(focus, Vec3::Y)
+        .rotation;
+    let smoothing = 1.0 - (-CAMERA_FOLLOW_RESPONSE * time.delta_secs()).exp();
+
+    camera.translation = camera.translation.lerp(desired_translation, smoothing);
+    camera.rotation = camera.rotation.slerp(desired_rotation, smoothing);
 }
 
 fn animate_actors(
@@ -1057,9 +1236,7 @@ mod tests {
     #[test]
     fn spatial_camera_routes_ui_and_avoids_tonemapping_lut_dependencies() {
         let mut world = World::new();
-        let camera = world
-            .spawn(spatial_camera_bundle(Vec3::new(10.0, 14.0, 10.0)))
-            .id();
+        let camera = world.spawn(spatial_camera_bundle(Vec3::ZERO)).id();
 
         assert!(world.get::<IsDefaultUiCamera>(camera).is_some());
         assert!(matches!(
