@@ -168,8 +168,7 @@ impl Plugin for SpatialRendererPlugin {
         app.init_resource::<SpatialCharacterInput>()
             .add_systems(
                 Update,
-                update_spatial_terrain_diagnostics
-                    .run_if(in_state(LabScreen::SpatialRenderer)),
+                update_spatial_terrain_diagnostics.run_if(in_state(LabScreen::SpatialRenderer)),
             )
             .add_systems(
                 OnEnter(LabScreen::SpatialRenderer),
@@ -1131,8 +1130,7 @@ fn update_spatial_terrain_diagnostics(
     // Approximate raw CPU-side attribute/index payload. This excludes Bevy
     // asset overhead, renderer/GPU copies, and Rapier's internal acceleration
     // structures; it is not a measurement of total memory consumption.
-    let mesh_bytes = chunk_count
-        * (mesh_vertices_per_chunk * 32 + mesh_triangles_per_chunk * 12);
+    let mesh_bytes = chunk_count * (mesh_vertices_per_chunk * 32 + mesh_triangles_per_chunk * 12);
     let collider_count = colliders.iter().count();
     let collision_vertices = collider_count * (TERRAIN_WINDOW_SIZE_METRES + 1).pow(2);
     let collision_triangles =
