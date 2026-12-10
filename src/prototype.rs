@@ -46,6 +46,7 @@ const CAMERA_HEIGHT: f32 = 20.0;
 #[cfg(feature = "physics-rapier")]
 const CAMERA_FOLLOW_RESPONSE: f32 = 8.0;
 const TERRAIN_CHUNK_WINDOW_RADIUS: i32 = 1;
+#[cfg(feature = "physics-rapier")]
 const TERRAIN_WINDOW_SIZE_METRES: usize =
     CHUNK_SIZE_METRES * (TERRAIN_CHUNK_WINDOW_RADIUS as usize * 2 + 1);
 #[cfg(target_os = "android")]
@@ -719,6 +720,9 @@ fn test_heightfield_geometry(
 
 #[cfg(feature = "physics-rapier")]
 fn terrain_window_collider(center: IVec2) -> Collider {
+    // A single connected collider spans the active render window. This keeps
+    // chunk boundaries internal to the trimesh instead of exposing a separate
+    // collider edge at every 16 m render-chunk seam.
     let geometry = test_heightfield_geometry(center, TERRAIN_WINDOW_SIZE_METRES);
     Collider::trimesh_with_flags(
         geometry.vertices,
