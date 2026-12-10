@@ -43,10 +43,9 @@ get_run_id () {
     prev=$(gh run list --workflow=android-build.yml --event=workflow_dispatch \
         --limit 1 --json databaseId --jq '.[0].databaseId')
     gh workflow run android-build.yml \
-        --field "action=build" \
-        --field "source=main" \
-        --field "target=aarch64" \
-        --field "version_suffix=$VERSION_SUFFIX" >/dev/null || return 1
+        --field "no_shadow_maps=true" \
+        --field "target=arm64-v8a" \
+        --field "physics_backend=rapier" >/dev/null || return 1
     for i in {1..12}; do
         new=$(gh run list --workflow=android-build.yml --event=workflow_dispatch \
             --limit 1 --json databaseId --jq '.[0].databaseId')
@@ -106,16 +105,4 @@ printf "%s\n" "result: $R"
 [[ $NO_DOWNLOAD -eq 1 ]] && echo "skipping download" && exit 0
 
 termux-notification -c "Downloading..." -t "Job $JOBID"
-artifact=$(gh run view --job $JOBID --log |
-    awk '/Upload Android APK artifact/ && /Artifact download URL/ {
-        url = $12
-        sub(/\/$/, "", url)
-        split(url, parts, "/")
-        print parts[length(parts)]
-    }')
-url=repos/$OWNER/$REPO/actions/artifacts/$artifact
-resp=$(gh api $url)
-name=$(jq -r .name <<< "$resp" | sed "s/.apk/-$VERSION_SUFFIX.apk/")
-curl -fL -H "Authorization: Bearer $(gh auth token)" -H "Accept: application/vnd.github+json" https://api.github.com/$url/zip -o $name && termux-notification -c "Downloaded \"$name\"" -t "Job $JOBID" && mv $name ~/downloads/ && print "saved -> ~/downloads/$name\nDownloaded the artifact: $name ($artifact)" && exit 0
-# failure case ↓
-termux-notification -c "Failed to download artifact" -t "Job $JOBID" && exit 1
+./rw_dl_artifact.sh
