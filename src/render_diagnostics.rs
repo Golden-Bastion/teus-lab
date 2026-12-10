@@ -7,10 +7,7 @@ use bevy::{
     ecs::system::SystemParam, light::DirectionalLightShadowMap, prelude::*, window::PrimaryWindow,
 };
 
-use crate::{
-    lab::LabScreen,
-    prototype::SpatialRenderConfigurationText,
-};
+use crate::{lab::LabScreen, prototype::SpatialRenderConfigurationText};
 
 pub(crate) struct SpatialRenderDiagnosticsPlugin;
 
