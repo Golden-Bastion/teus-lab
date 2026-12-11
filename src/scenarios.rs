@@ -84,21 +84,17 @@ impl ScenarioRegistry {
             .count()
     }
 
-    pub(crate) fn cycle(&mut self, target: ScenarioTarget) -> Option<ScenarioDefinition> {
+    pub(crate) fn cycle(&mut self, target: ScenarioTarget) {
         let count = self.count(target);
-        if count == 0 {
-            return None;
+        if count < 2 {
+            return;
         }
 
-        if count > 1 {
-            let index = match target {
-                ScenarioTarget::SpatialRenderer => &mut self.spatial_index,
-                ScenarioTarget::PhysicsCourse => &mut self.physics_index,
-            };
-            *index = (*index + 1) % count;
-        }
-
-        self.selected(target)
+        let index = match target {
+            ScenarioTarget::SpatialRenderer => &mut self.spatial_index,
+            ScenarioTarget::PhysicsCourse => &mut self.physics_index,
+        };
+        *index = (*index + 1) % count;
     }
 
     fn selected_index(&self, target: ScenarioTarget) -> usize {
