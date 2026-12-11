@@ -1,7 +1,7 @@
 //! Shared device and graphics-adapter diagnostics for the lab shell.
 
 use bevy::{
-    diagnostic::{DiagnosticPath, DiagnosticsStore, SystemInformationDiagnosticsPlugin},
+    diagnostic::{DiagnosticPath, DiagnosticsStore, SystemInfo, SystemInformationDiagnosticsPlugin},
     input::{
         mouse::{MouseScrollUnit, MouseWheel},
         touch::{TouchInput, TouchPhase},
@@ -277,6 +277,7 @@ fn update_diagnostics_panel(
     platform: Res<DevicePlatform>,
     adapter: Option<Res<GraphicsAdapterDiagnostics>>,
     diagnostics: Option<Res<DiagnosticsStore>>,
+    system_info: Option<Res<SystemInfo>>,
     time: Res<Time>,
     mut refresh_timer: Local<f32>,
     mut labels: Query<&mut Text, With<DiagnosticsText>>,
@@ -291,6 +292,7 @@ fn update_diagnostics_panel(
         &platform.0,
         adapter.as_deref(),
         diagnostics.as_deref(),
+        system_info.as_deref(),
     );
     for mut label in &mut labels {
         if label.0 != content {
@@ -345,6 +347,7 @@ fn diagnostics_text(
     platform: &str,
     adapter: Option<&GraphicsAdapterDiagnostics>,
     diagnostics: Option<&DiagnosticsStore>,
+    system_info: Option<&SystemInfo>,
 ) -> String {
     let graphics = if let Some(adapter) = adapter {
         let driver = if adapter.driver.is_empty() {
@@ -368,11 +371,19 @@ fn diagnostics_text(
         "GRAPHICS  Initializing renderer…".to_string()
     };
 
+    let hardware = system_info
+        .map(|info| {
+            format!(
+                "SYSTEM  {} · {}\nCPU  {} · {} cores\nRAM  {}",
+                info.os, info.kernel, info.cpu, info.core_count, info.memory
+            )
+        })
+        .unwrap_or_else(|| "SYSTEM  Hardware details unavailable".to_string());
     let runtime = diagnostics
         .map(runtime_diagnostics_text)
         .unwrap_or_else(|| "RUNTIME  Diagnostics are initializing…".to_string());
 
-    format!("DEVICE  {platform}\n{graphics}\n\n{runtime}")
+    format!("DEVICE  {platform}\n{graphics}\n{hardware}\n\n{runtime}")
 }
 
 fn runtime_diagnostics_text(diagnostics: &DiagnosticsStore) -> String {
