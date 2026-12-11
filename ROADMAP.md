@@ -30,7 +30,7 @@
 - [x] Maintain a rolling 3 × 3 render-chunk window with bounded terrain entity residency.
 - [x] Verify camera follow, chunk transitions, and bounded-window recycling on Android; the owner built and installed the change and confirmed it works.
 - [ ] Verify the closer camera framing, grounding, obstacle collision, slopes, steps, and jumping on Android and desktop.
-- [ ] Investigate the shadow-enabled Android GPU out-of-memory failure and profile the spatial renderer's approximately 12 FPS observation and the earlier approximately 5 FPS physics-course result. The owner observed a 1× simulated/real-time ratio in the spatial scene; this indicates physics timekeeping, not healthy frame rate.
+- [ ] Investigate the shadow-enabled Android GPU out-of-memory failure. The owner later confirmed that spatial presentation is smooth and acceptable despite the approximately 12 FPS readout; do not treat that number as a current performance blocker or change rendering quality without a reproducible issue.
 - [x] Show the physics-course device/GPU and runtime physics telemetry layout in the spatial renderer.
 - [x] Report active terrain chunks, mesh geometry counts, and clearly scoped raw geometry-input payload estimates in the spatial diagnostics panel.
 - [x] Replace the fixed 60-frame FPS average with a one-second rolling window and report last-frame and 95th-percentile frame times.
@@ -38,8 +38,8 @@
 
 ## Next
 
-- [ ] Extend runtime observation with native process/system memory and GPU-resource metrics where supported; current terrain geometry estimates are not total memory measurements.
-- [ ] Add scenario registration within experiments for repeatable test cases.
+- [x] Add process/system CPU and memory diagnostics, system hardware details, GPU mesh-allocator slab/allocations metrics, and Bevy render-pass CPU/GPU timing where the active backend supports timestamp queries; explicitly label unsupported timings and partial GPU-memory coverage.
+- [x] Add a scenario registry with selectable spatial baseline, obstacle-approach, chunk-boundary, physics-baseline, and deterministic 64-body load scenarios.
 - [x] Compare character movement using Rapier's native kinematic character controller with desktop keyboard and Android touch controls; the owner selected Rapier for the Lab.
 - [x] Add character grounded/airborne and position readout; reduce physics diagnostics text to viewport-relative sizing.
 - [x] Combine device/GPU diagnostics, physics telemetry, and random-body controls in one scrollable top-right physics panel; keep navigation at the top-left.
@@ -47,8 +47,10 @@
 - [x] Configure Rapier's 60 Hz interpolated timestep and report actual executed physics steps, including catch-up substeps.
 - [ ] Verify selection persistence and experiment switching on Android.
 - [ ] Record representative Android runtime and performance observations for each experiment.
-- [ ] Add trustworthy CPU frame-stage and GPU timing instrumentation where Bevy/wgpu and the active Android driver expose it; do not substitute frame intervals or scene estimates for profiler measurements.
-- [ ] Revisit terrain-window CPU/GPU/memory costs after on-device traversal verification.
+- [x] Add Bevy render-pass CPU timing and GPU timestamp diagnostics where supported; GPU timing remains unavailable on backends without timestamp-query support.
+- [x] Instrument initial terrain mesh/collider construction and later chunk-window rebuild CPU costs, including chunk additions/removals and maximum observed update time.
+- [ ] Verify the new process/memory, render timing, scenario cycling, deterministic load, and terrain-rebuild diagnostics on Android and desktop; record actual device/backend observations.
+- [ ] Use the first representative measurements to decide whether terrain-window generation, mesh allocation, collision rebuilding, or shadow resources need a separate optimization. Current mesh allocator diagnostics are not total GPU memory, and system memory readings are not GPU memory.
 
 ## Constraints
 
