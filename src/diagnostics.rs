@@ -452,7 +452,7 @@ fn format_percent(value: Option<f64>) -> String {
 
 fn format_optional_number(value: Option<f64>, decimals: usize) -> String {
     value
-        .map(|value| format!("{value:.decimals$}"))
+        .map(|value| format!("{:.*}", decimals, value))
         .unwrap_or_else(|| "n/a".to_string())
 }
 
