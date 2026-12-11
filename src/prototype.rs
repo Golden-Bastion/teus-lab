@@ -905,7 +905,10 @@ fn sync_spatial_chunk_window(
     mut meshes: ResMut<Assets<Mesh>>,
     mut window: ResMut<SpatialChunkWindow>,
     player: Query<&Transform, With<SpatialCharacter>>,
-    mut chunks: Query<(&mut SpatialTerrainChunk, &Mesh3d, &mut Transform)>,
+    mut chunks: Query<
+        (&mut SpatialTerrainChunk, &Mesh3d, &mut Transform),
+        Without<SpatialCharacter>,
+    >,
     collision_entities: Query<Entity, With<SpatialTerrainCollision>>,
 ) {
     let Ok(player_transform) = player.single() else {
