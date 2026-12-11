@@ -757,10 +757,7 @@ fn spawn_terrain_chunk(
     let _entity = commands
         .spawn((
             ExperimentEntity,
-            Name::new(format!(
-                "16 m terrain chunk ({}, {})",
-                coordinate.x, coordinate.y
-            )),
+            Name::new("Reusable 16 m terrain mesh slot"),
             Mesh3d(meshes.add(build_test_heightfield(&geometry))),
             MeshMaterial3d(material.clone()),
             Transform::from_translation(chunk_translation),
@@ -911,7 +908,7 @@ fn sync_spatial_chunk_window(
     mut meshes: ResMut<Assets<Mesh>>,
     mut window: ResMut<SpatialChunkWindow>,
     player: Query<&Transform, With<SpatialCharacter>>,
-    mut chunks: Query<(&mut SpatialTerrainChunk, &Mesh3d, &mut Transform, &mut Name)>,
+    mut chunks: Query<(&mut SpatialTerrainChunk, &Mesh3d, &mut Transform)>,
     collision_entities: Query<Entity, With<SpatialTerrainCollision>>,
 ) {
     let Ok(player_transform) = player.single() else {
@@ -946,7 +943,7 @@ fn sync_spatial_chunk_window(
     // The active window always owns nine mesh assets/entities. Reassign the
     // outgoing slots to missing coordinates instead of despawning entities
     // and allocating replacement meshes on every boundary crossing.
-    let current_coordinates: Vec<IVec2> = chunks.iter().map(|(chunk, _, _, _)| chunk.0).collect();
+    let current_coordinates: Vec<IVec2> = chunks.iter().map(|(chunk, _, _)| chunk.0).collect();
     let mut missing_coordinates = Vec::new();
     for chunk_z in center.y - TERRAIN_CHUNK_WINDOW_RADIUS
         ..=center.y + TERRAIN_CHUNK_WINDOW_RADIUS
@@ -962,7 +959,7 @@ fn sync_spatial_chunk_window(
     }
 
     let mut recycled = 0;
-    for (mut chunk, mesh, mut transform, mut name) in &mut chunks {
+    for (mut chunk, mesh, mut transform) in &mut chunks {
         if recycled >= missing_coordinates.len() {
             break;
         }
@@ -980,7 +977,6 @@ fn sync_spatial_chunk_window(
             *mesh_asset = build_test_heightfield(&geometry);
         }
         chunk.0 = coordinate;
-        name.set(format!("16 m terrain chunk ({}, {})", coordinate.x, coordinate.y));
         transform.translation = Vec3::new(
             coordinate.x as f32 * CHUNK_SIZE_METRES as f32,
             0.0,
