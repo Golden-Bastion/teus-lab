@@ -863,6 +863,7 @@ fn sync_spatial_chunk_window(
     mut meshes: ResMut<Assets<Mesh>>,
     material: Res<SpatialTerrainMaterial>,
     mut window: ResMut<SpatialChunkWindow>,
+    mut metrics: ResMut<SpatialTerrainRuntimeMetrics>,
     player: Query<&Transform, With<SpatialCharacter>>,
     chunks: Query<(Entity, &SpatialTerrainChunk)>,
     collision_entities: Query<Entity, With<SpatialTerrainCollision>>,
@@ -876,6 +877,10 @@ fn sync_spatial_chunk_window(
         return;
     }
     window.center = center;
+    let update_started = Instant::now();
+    let mut chunk_mesh_build_ms = 0.0;
+    let mut chunks_added = 0;
+    let mut chunks_removed = 0;
 
     let collision_transform = Transform::from_xyz(
         center.x as f32 * CHUNK_SIZE_METRES as f32,
@@ -883,11 +888,15 @@ fn sync_spatial_chunk_window(
         center.y as f32 * CHUNK_SIZE_METRES as f32,
     );
     if let Ok(entity) = collision_entities.single() {
+        let collider_started = Instant::now();
+        let collider = terrain_window_collider(center);
+        metrics.last_collider_build_ms = collider_started.elapsed().as_secs_f64() * 1000.0;
         commands
             .entity(entity)
-            .insert((terrain_window_collider(center), collision_transform));
+            .insert((collider, collision_transform));
     } else {
-        spawn_spatial_terrain_collision(&mut commands, center);
+        metrics.last_collider_build_ms =
+            spawn_spatial_terrain_collision(&mut commands, center);
     }
 
     for (entity, chunk) in &chunks {
@@ -896,6 +905,7 @@ fn sync_spatial_chunk_window(
             || distance.y.abs() > TERRAIN_CHUNK_WINDOW_RADIUS
         {
             commands.entity(entity).despawn();
+            chunks_removed += 1;
         }
     }
 
@@ -907,9 +917,19 @@ fn sync_spatial_chunk_window(
             if chunks.iter().any(|(_, chunk)| chunk.0 == coordinate) {
                 continue;
             }
-            spawn_terrain_chunk(&mut commands, &mut meshes, &material.0, coordinate);
+            chunk_mesh_build_ms +=
+                spawn_terrain_chunk(&mut commands, &mut meshes, &material.0, coordinate);
+            chunks_added += 1;
         }
     }
+
+    metrics.last_chunk_mesh_build_ms = chunk_mesh_build_ms;
+    metrics.last_chunks_added = chunks_added;
+    metrics.last_chunks_removed = chunks_removed;
+    metrics.last_window_update_ms = update_started.elapsed().as_secs_f64() * 1000.0;
+    metrics.max_window_update_ms = metrics.max_window_update_ms.max(metrics.last_window_update_ms);
+    metrics.total_window_update_ms += metrics.last_window_update_ms;
+    metrics.window_shift_count += 1;
 }
 
 #[cfg(feature = "physics-rapier")]
@@ -1184,6 +1204,7 @@ fn setup_spatial_character_controls(
 #[cfg(feature = "physics-rapier")]
 fn update_spatial_terrain_diagnostics(
     time: Res<Time>,
+    metrics: Res<SpatialTerrainRuntimeMetrics>,
     mut refresh_elapsed: Local<f32>,
     chunks: Query<(), With<SpatialTerrainChunk>>,
     colliders: Query<(), With<SpatialTerrainCollision>>,
@@ -1212,9 +1233,19 @@ fn update_spatial_terrain_diagnostics(
     let collider_bytes = collision_vertices * 12 + collision_triangles * 12;
 
     let content = format!(
-        "Render chunks: {chunk_count}/9\nMesh: {mesh_vertices} vertices | {mesh_triangles} triangles\nRaw input estimate: mesh {:.1} KiB | collider {:.1} KiB\nGPU copies and engine/backend overhead excluded",
+        "Render chunks: {chunk_count}/9\nMesh: {mesh_vertices} vertices | {mesh_triangles} triangles\nRaw input estimate: mesh {:.1} KiB | collider {:.1} KiB\nInitial CPU build: meshes {:.2} ms | collider {:.2} ms\nWindow shifts: {} | last update {:.2} ms | max {:.2} ms\nLast shift: +{} / -{} chunks | mesh {:.2} ms | collider {:.2} ms\nCumulative window-update CPU: {:.2} ms\nGPU copies and engine/backend overhead excluded",
         mesh_bytes as f64 / 1024.0,
         collider_bytes as f64 / 1024.0,
+        metrics.initial_chunk_mesh_build_ms,
+        metrics.initial_collision_build_ms,
+        metrics.window_shift_count,
+        metrics.last_window_update_ms,
+        metrics.max_window_update_ms,
+        metrics.last_chunks_added,
+        metrics.last_chunks_removed,
+        metrics.last_chunk_mesh_build_ms,
+        metrics.last_collider_build_ms,
+        metrics.total_window_update_ms,
     );
 
     for mut label in &mut labels {
