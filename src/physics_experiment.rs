@@ -27,12 +27,12 @@ use std::{collections::VecDeque, time::Instant};
 use bevy::core_pipeline::tonemapping::Tonemapping;
 
 #[cfg(feature = "physics-rapier")]
+use crate::scenarios::{ScenarioId, ScenarioRegistry, ScenarioTarget};
+#[cfg(feature = "physics-rapier")]
 use crate::{
     diagnostics::PhysicsTelemetryText,
     lab::{ExperimentEntity, LabScreen, LabUiEntity},
 };
-#[cfg(feature = "physics-rapier")]
-use crate::scenarios::{ScenarioId, ScenarioRegistry, ScenarioTarget};
 
 pub(crate) struct PhysicsExperimentPlugin;
 
@@ -598,9 +598,7 @@ fn setup_course(
     });
     backend::spawn_motion_probe(&mut commands, &mut meshes, probe_material);
 
-    if scenarios.selected_id(ScenarioTarget::PhysicsCourse)
-        == Some(ScenarioId::PhysicsBodyLoad64)
-    {
+    if scenarios.selected_id(ScenarioTarget::PhysicsCourse) == Some(ScenarioId::PhysicsBodyLoad64) {
         for _ in 0..64 {
             let spec = spawn_random.next_spawn_spec();
             let mesh = spec.shape.mesh(&mut meshes);

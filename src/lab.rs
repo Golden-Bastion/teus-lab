@@ -295,9 +295,11 @@ fn setup_navigation(
                 LabScreen::Physics => Some(ScenarioTarget::PhysicsCourse),
                 LabScreen::Home | LabScreen::Restarting => None,
             };
-            if let Some((target, scenario)) =
-                target.and_then(|target| scenarios.selected(target).map(|scenario| (target, scenario)))
-            {
+            if let Some((target, scenario)) = target.and_then(|target| {
+                scenarios
+                    .selected(target)
+                    .map(|scenario| (target, scenario))
+            }) {
                 root.spawn((
                     Text::new(format!("Scenario: {}", scenario.name)),
                     TextFont {

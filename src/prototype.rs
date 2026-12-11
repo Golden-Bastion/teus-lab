@@ -923,7 +923,10 @@ fn sync_spatial_chunk_window(
     window.metrics.last_chunks_added = chunks_added;
     window.metrics.last_chunks_removed = chunks_removed;
     window.metrics.last_window_update_ms = update_started.elapsed().as_secs_f64() * 1000.0;
-    window.metrics.max_window_update_ms = window.metrics.max_window_update_ms.max(window.metrics.last_window_update_ms);
+    window.metrics.max_window_update_ms = window
+        .metrics
+        .max_window_update_ms
+        .max(window.metrics.last_window_update_ms);
     window.metrics.total_window_update_ms += window.metrics.last_window_update_ms;
     window.metrics.window_shift_count += 1;
 }

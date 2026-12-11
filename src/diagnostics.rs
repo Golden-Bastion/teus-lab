@@ -1,7 +1,9 @@
 //! Shared device and graphics-adapter diagnostics for the lab shell.
 
 use bevy::{
-    diagnostic::{DiagnosticPath, DiagnosticsStore, SystemInfo, SystemInformationDiagnosticsPlugin},
+    diagnostic::{
+        DiagnosticPath, DiagnosticsStore, SystemInfo, SystemInformationDiagnosticsPlugin,
+    },
     input::{
         mouse::{MouseScrollUnit, MouseWheel},
         touch::{TouchInput, TouchPhase},
@@ -9,9 +11,8 @@ use bevy::{
     picking::hover::HoverMap,
     prelude::*,
     render::{
-        diagnostic::MeshAllocatorDiagnosticPlugin,
-        renderer::RenderAdapterInfo,
-        ExtractSchedule, MainWorld, RenderApp,
+        diagnostic::MeshAllocatorDiagnosticPlugin, renderer::RenderAdapterInfo, ExtractSchedule,
+        MainWorld, RenderApp,
     },
     ui::UiGlobalTransform,
 };
@@ -441,7 +442,9 @@ fn runtime_diagnostics_text(diagnostics: &DiagnosticsStore) -> String {
 }
 
 fn diagnostic_value(diagnostics: &DiagnosticsStore, path: &DiagnosticPath) -> Option<f64> {
-    diagnostics.get(path).and_then(|diagnostic| diagnostic.value())
+    diagnostics
+        .get(path)
+        .and_then(|diagnostic| diagnostic.value())
 }
 
 fn format_percent(value: Option<f64>) -> String {
