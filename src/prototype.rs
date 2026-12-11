@@ -3,9 +3,9 @@
 //! The lab owns its camera, scene, materials, and demo motion. It reads local
 //! reference assets and has no dependency on the TEUS game crate.
 
-use std::f32::consts::PI;
 #[cfg(feature = "physics-rapier")]
 use std::collections::HashSet;
+use std::f32::consts::PI;
 use std::fs;
 use std::path::PathBuf;
 use std::time::Instant;
@@ -558,10 +558,7 @@ fn spawn_mesh_reuse_benchmark(
             } else {
                 meshes.add(Cuboid::new(0.34, 0.22, 0.34))
             };
-            let grid_position = Vec2::new(
-                1.0 + column as f32 * 2.0,
-                1.0 + row as f32 * 2.5,
-            );
+            let grid_position = Vec2::new(1.0 + column as f32 * 2.0, 1.0 + row as f32 * 2.5);
             let ground = terrain_world_position(grid_position);
             commands.spawn((
                 ExperimentEntity,
@@ -945,11 +942,9 @@ fn sync_spatial_chunk_window(
     // and allocating replacement meshes on every boundary crossing.
     let current_coordinates: Vec<IVec2> = chunks.iter_mut().map(|(chunk, _, _)| chunk.0).collect();
     let mut missing_coordinates = Vec::new();
-    for chunk_z in center.y - TERRAIN_CHUNK_WINDOW_RADIUS
-        ..=center.y + TERRAIN_CHUNK_WINDOW_RADIUS
-    {
-        for chunk_x in center.x - TERRAIN_CHUNK_WINDOW_RADIUS
-            ..=center.x + TERRAIN_CHUNK_WINDOW_RADIUS
+    for chunk_z in center.y - TERRAIN_CHUNK_WINDOW_RADIUS..=center.y + TERRAIN_CHUNK_WINDOW_RADIUS {
+        for chunk_x in
+            center.x - TERRAIN_CHUNK_WINDOW_RADIUS..=center.x + TERRAIN_CHUNK_WINDOW_RADIUS
         {
             let coordinate = IVec2::new(chunk_x, chunk_z);
             if !current_coordinates.contains(&coordinate) {
