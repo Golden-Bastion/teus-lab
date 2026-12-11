@@ -6,6 +6,7 @@
 use std::f32::consts::PI;
 use std::fs;
 use std::path::PathBuf;
+use std::time::Instant;
 
 use bevy::asset::RenderAssetUsages;
 use bevy::core_pipeline::tonemapping::Tonemapping;
@@ -34,6 +35,8 @@ use bevy_rapier3d::{
 #[cfg(feature = "physics-rapier")]
 use crate::lab::LabUiEntity;
 use crate::lab::{ExperimentEntity, LabScreen};
+#[cfg(feature = "physics-rapier")]
+use crate::scenarios::{ScenarioId, ScenarioRegistry, ScenarioTarget};
 
 const CHUNK_SIZE_METRES: usize = 16;
 const CHUNK_HALF_EXTENT: f32 = CHUNK_SIZE_METRES as f32 * 0.5;
@@ -90,6 +93,21 @@ struct SpatialTerrainMaterial(Handle<StandardMaterial>);
 #[derive(Resource, Default)]
 struct SpatialChunkWindow {
     center: IVec2,
+}
+
+#[cfg(feature = "physics-rapier")]
+#[derive(Resource, Default)]
+struct SpatialTerrainRuntimeMetrics {
+    initial_chunk_mesh_build_ms: f64,
+    initial_collision_build_ms: f64,
+    window_shift_count: u64,
+    last_window_update_ms: f64,
+    last_chunk_mesh_build_ms: f64,
+    last_collider_build_ms: f64,
+    last_chunks_added: usize,
+    last_chunks_removed: usize,
+    max_window_update_ms: f64,
+    total_window_update_ms: f64,
 }
 
 #[derive(Component)]
@@ -162,6 +180,7 @@ impl Plugin for SpatialRendererPlugin {
         app.insert_resource(DirectionalLightShadowMap {
             size: SHADOW_MAP_RESOLUTION,
         })
+        .add_systems(Startup, crate::scenarios::register_spatial_scenarios)
         .add_systems(OnEnter(LabScreen::SpatialRenderer), setup)
         .add_systems(
             Update,
@@ -170,6 +189,7 @@ impl Plugin for SpatialRendererPlugin {
 
         #[cfg(feature = "physics-rapier")]
         app.init_resource::<SpatialCharacterInput>()
+            .init_resource::<SpatialTerrainRuntimeMetrics>()
             .add_systems(
                 Update,
                 update_spatial_terrain_diagnostics.run_if(in_state(LabScreen::SpatialRenderer)),
@@ -285,9 +305,24 @@ fn setup(
     mut images: ResMut<Assets<Image>>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
+    #[cfg(feature = "physics-rapier")] scenarios: Res<ScenarioRegistry>,
+    #[cfg(feature = "physics-rapier")] mut terrain_metrics: ResMut<SpatialTerrainRuntimeMetrics>,
 ) {
     #[cfg(feature = "physics-rapier")]
-    let initial_player_position = terrain_world_position(Vec2::new(2.0, 2.0));
+    let starting_grid = match scenarios
+        .selected_id(ScenarioTarget::SpatialRenderer)
+        .unwrap_or(ScenarioId::SpatialBaseline)
+    {
+        ScenarioId::SpatialObstacleCourse => Vec2::new(3.8, 6.0),
+        ScenarioId::SpatialChunkBoundary => Vec2::new(15.0, 6.0),
+        _ => Vec2::new(2.0, 2.0),
+    };
+    #[cfg(feature = "physics-rapier")]
+    let initial_player_position = terrain_world_position(starting_grid);
+    #[cfg(feature = "physics-rapier")]
+    {
+        *terrain_metrics = SpatialTerrainRuntimeMetrics::default();
+    }
     #[cfg(feature = "physics-rapier")]
     let camera_target = initial_player_position;
     #[cfg(not(feature = "physics-rapier"))]
@@ -337,18 +372,36 @@ fn setup(
     });
     #[cfg(feature = "physics-rapier")]
     commands.insert_resource(SpatialTerrainMaterial(terrain_material.clone()));
+    #[cfg(feature = "physics-rapier")]
+    let mut initial_mesh_build_ms = 0.0;
     for chunk_z in -TERRAIN_CHUNK_WINDOW_RADIUS..=TERRAIN_CHUNK_WINDOW_RADIUS {
         for chunk_x in -TERRAIN_CHUNK_WINDOW_RADIUS..=TERRAIN_CHUNK_WINDOW_RADIUS {
-            spawn_terrain_chunk(
-                &mut commands,
-                &mut meshes,
-                &terrain_material,
-                IVec2::new(chunk_x, chunk_z),
-            );
+            #[cfg(feature = "physics-rapier")]
+            {
+                initial_mesh_build_ms += spawn_terrain_chunk(
+                    &mut commands,
+                    &mut meshes,
+                    &terrain_material,
+                    IVec2::new(chunk_x, chunk_z),
+                );
+            }
+            #[cfg(not(feature = "physics-rapier"))]
+            {
+                spawn_terrain_chunk(
+                    &mut commands,
+                    &mut meshes,
+                    &terrain_material,
+                    IVec2::new(chunk_x, chunk_z),
+                );
+            }
         }
     }
     #[cfg(feature = "physics-rapier")]
-    spawn_spatial_terrain_collision(&mut commands, IVec2::ZERO);
+    {
+        terrain_metrics.initial_chunk_mesh_build_ms = initial_mesh_build_ms;
+        terrain_metrics.initial_collision_build_ms =
+            spawn_spatial_terrain_collision(&mut commands, IVec2::ZERO);
+    }
 
     // A wall is represented as a horizontal top and separate vertical face
     // pieces. The depth buffer, not hand-authored sprite Z values, resolves
@@ -645,7 +698,8 @@ fn spawn_terrain_chunk(
     meshes: &mut Assets<Mesh>,
     material: &Handle<StandardMaterial>,
     coordinate: IVec2,
-) {
+) -> f64 {
+    let started = Instant::now();
     let geometry = test_heightfield_geometry(coordinate, CHUNK_SIZE_METRES);
     let chunk_translation = Vec3::new(
         coordinate.x as f32 * CHUNK_SIZE_METRES as f32,
@@ -669,6 +723,8 @@ fn spawn_terrain_chunk(
     commands
         .entity(_entity)
         .insert(SpatialTerrainChunk(coordinate));
+
+    started.elapsed().as_secs_f64() * 1000.0
 }
 
 struct TestHeightfieldGeometry {
@@ -747,19 +803,23 @@ fn terrain_window_collider(center: IVec2) -> Collider {
 }
 
 #[cfg(feature = "physics-rapier")]
-fn spawn_spatial_terrain_collision(commands: &mut Commands, center: IVec2) {
+fn spawn_spatial_terrain_collision(commands: &mut Commands, center: IVec2) -> f64 {
+    let started = Instant::now();
+    let collider = terrain_window_collider(center);
+    let elapsed_ms = started.elapsed().as_secs_f64() * 1000.0;
     commands.spawn((
         ExperimentEntity,
         SpatialTerrainCollision,
         Name::new("Continuous 3 x 3 terrain collision window"),
         RigidBody::Fixed,
-        terrain_window_collider(center),
+        collider,
         Transform::from_xyz(
             center.x as f32 * CHUNK_SIZE_METRES as f32,
             0.0,
             center.y as f32 * CHUNK_SIZE_METRES as f32,
         ),
     ));
+    elapsed_ms
 }
 
 fn build_test_heightfield(geometry: &TestHeightfieldGeometry) -> Mesh {
