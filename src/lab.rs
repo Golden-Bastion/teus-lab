@@ -10,6 +10,8 @@ use bevy::{
     ui_widgets::{observe, Activate, Button},
 };
 
+use crate::scenarios::{ScenarioRegistry, ScenarioTarget};
+
 #[derive(States, Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub(crate) enum LabScreen {
     #[default]
@@ -38,6 +40,7 @@ impl Plugin for LabShellPlugin {
         app.init_state::<LabScreen>()
             .init_resource::<LastExperiment>()
             .init_resource::<ActiveExperiment>()
+            .init_resource::<ScenarioRegistry>()
             .add_systems(Startup, load_last_experiment)
             .add_systems(OnEnter(LabScreen::Home), setup_home)
             .add_systems(Update, (update_button_appearance, handle_escape))
@@ -207,7 +210,11 @@ fn restart_experiment(active: Res<ActiveExperiment>, mut next: ResMut<NextState<
     }
 }
 
-fn setup_navigation(mut commands: Commands, screen: Res<State<LabScreen>>) {
+fn setup_navigation(
+    mut commands: Commands,
+    screen: Res<State<LabScreen>>,
+    scenarios: Res<ScenarioRegistry>,
+) {
     let spatial_panel_managed_by_experiment =
         *screen.get() == LabScreen::SpatialRenderer && cfg!(feature = "physics-rapier");
     if *screen.get() != LabScreen::Physics && !spatial_panel_managed_by_experiment {
@@ -282,6 +289,65 @@ fn setup_navigation(mut commands: Commands, screen: Res<State<LabScreen>>) {
                     TextColor(Color::srgb(0.9, 0.9, 0.88)),
                 ));
             });
+
+            let target = match *screen.get() {
+                LabScreen::SpatialRenderer => Some(ScenarioTarget::SpatialRenderer),
+                LabScreen::Physics => Some(ScenarioTarget::PhysicsCourse),
+                LabScreen::Home | LabScreen::Restarting => None,
+            };
+            if let Some(target) = target {
+                if let Some(scenario) = scenarios.selected(target) {
+                    root.spawn((
+                        Text::new(format!("Scenario: {}", scenario.name)),
+                        TextFont {
+                            font_size: FontSize::Px(13.0),
+                            ..default()
+                        },
+                        TextColor(Color::srgb(0.78, 0.81, 0.84)),
+                    ));
+                    root.spawn((
+                        Text::new(scenario.description),
+                        TextFont {
+                            font_size: FontSize::Px(11.0),
+                            ..default()
+                        },
+                        TextColor(Color::srgb(0.6, 0.64, 0.68)),
+                    ));
+                    if scenarios.count(target) > 1 {
+                        root.spawn((
+                            Button,
+                            Hovered::default(),
+                            Node {
+                                min_width: Val::Px(170.0),
+                                min_height: Val::Px(34.0),
+                                justify_content: JustifyContent::Center,
+                                align_items: AlignItems::Center,
+                                padding: UiRect::all(Val::Px(6.0)),
+                                ..default()
+                            },
+                            BackgroundColor(Color::srgb(0.12, 0.14, 0.17)),
+                            observe(
+                                move |_activate: On<Activate>,
+                                      mut registry: ResMut<ScenarioRegistry>,
+                                      mut next: ResMut<NextState<LabScreen>>| {
+                                    registry.cycle(target);
+                                    next.set(LabScreen::Restarting);
+                                },
+                            ),
+                        ))
+                        .with_children(|button| {
+                            button.spawn((
+                                Text::new("Next scenario"),
+                                TextFont {
+                                    font_size: FontSize::Px(13.0),
+                                    ..default()
+                                },
+                                TextColor(Color::srgb(0.9, 0.9, 0.88)),
+                            ));
+                        });
+                    }
+                }
+            }
         });
     info!("Entered lab experiment screen: {:?}", screen.get());
 }
