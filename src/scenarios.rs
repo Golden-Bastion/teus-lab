@@ -8,6 +8,7 @@ pub(crate) enum ScenarioTarget {
     PhysicsCourse,
 }
 
+#[cfg(feature = "physics-rapier")]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum ScenarioId {
     SpatialBaseline,
@@ -19,6 +20,7 @@ pub(crate) enum ScenarioId {
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct ScenarioDefinition {
+    #[cfg(feature = "physics-rapier")]
     pub(crate) id: ScenarioId,
     pub(crate) name: &'static str,
     pub(crate) description: &'static str,
@@ -68,6 +70,7 @@ impl ScenarioRegistry {
             .copied()
     }
 
+    #[cfg(feature = "physics-rapier")]
     pub(crate) fn selected_id(&self, target: ScenarioTarget) -> Option<ScenarioId> {
         self.selected(target).map(|scenario| scenario.id)
     }
