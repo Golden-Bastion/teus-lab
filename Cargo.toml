@@ -1,6 +1,6 @@
 [package]
 name = "teus-lab"
-version = "0.5.0"
+version = "0.6.0"
 edition = "2021"
 license = "Apache-2.0"
 authors = ["right-ward"]
@@ -30,6 +30,7 @@ bevy = { version = "=0.20.0", default-features = false, features = [
     "keyboard",
     "mouse",
     "touch",
+    "sysinfo_plugin",
 ] }
 
 crashview = { version = "0.1.2", features = ["viewer", "tracing"] }
