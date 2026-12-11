@@ -58,7 +58,7 @@ The shared panel now combines hardware details with Bevy system-information and 
 
 Bevy's render diagnostics report CPU elapsed time for render passes and GPU elapsed time when the graphics backend supports timestamp queries (Vulkan and DirectX 12). Other backends report CPU timing only; missing GPU timings are displayed as unavailable. System-information sampling is asynchronous and may not describe the current frame.
 
-The navigation panel exposes **Next scenario** for experiment-owned repeatable setups. Spatial scenarios are the baseline start, an obstacle-approach start near the table collider, and a start one metre before the east chunk boundary. Physics scenarios are the default course and a deterministic 64-rigid-body load. Selecting a scenario restarts the active experiment; the selection is session-local and does not alter saved user preferences.
+With `physics-rapier` enabled, the navigation panel exposes **Next scenario** for experiment-owned repeatable setups. Spatial scenarios are the baseline start, an obstacle-approach start near the table collider, and a start one metre before the east chunk boundary. Physics scenarios are the default course and a deterministic 64-rigid-body load. Selecting a scenario restarts the active experiment; the selection is session-local and does not alter saved user preferences.
 
 Spatial terrain diagnostics time initial mesh and collider construction plus subsequent terrain-window rebuilds. The figures measure synchronous CPU-side construction and command queuing, not GPU upload/completion or total resource residency.
 
