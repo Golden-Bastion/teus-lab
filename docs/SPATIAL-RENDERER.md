@@ -41,7 +41,7 @@ This increment does not yet implement:
 - Local-origin rebasing; the prototype still uses floating-point world transforms and is not designed for unbounded travel.
 - Authored indoor/underground geometry, destructible structures, or water volumes.
 - Integration with TEUS runtime data or the production game renderer.
-- Native process/system memory metrics, GPU allocation measurements, CPU render-stage timings, GPU execution timings, and representative Android performance or thermal profiles. The current panel's raw geometry-input figures are estimates, not total memory usage.
+- Total GPU memory including textures, shadow maps, swapchain and driver allocations; the shared diagnostics panel exposes only Bevy mesh-allocator slab measurements plus process/system CPU and RAM. GPU render timings are unavailable on backends without timestamp-query support. System-information values are sampled asynchronously and may be stale relative to the current frame.
 
 ## Device observations
 
@@ -49,14 +49,22 @@ On 9 December 2026, the owner reported that the shadow-enabled spatial renderer 
 
 On 10 December 2026, the owner reported that the spatial renderer averaged approximately 12 FPS on-device, while the reported simulated/real-time ratio remained at 1× without noticeable variation. The ratio means Rapier's simulated time was keeping pace with real time; it does not mean rendering was keeping up with the display refresh rate. No CPU/GPU profiler trace, allocation breakdown, or frame-time distribution was captured, so the low FPS is not attributed to a specific subsystem. This Lab observation is the reason the panel now displays a shorter rolling FPS average plus last-frame and 95th-percentile frame times.
 
-The owner also noted that the camera felt too distant and that the chunk-recycling boundary was visible. The Lab camera has since been brought closer. The visible chunk boundary is intentionally retained as a streaming diagnostic in this experiment; it is not an approved production-game presentation. TEUS should avoid visible chunk pop-in, but its production streaming/transition design remains a separate decision and must not inherit this Lab behavior by default.
+The owner also noted that the camera felt too distant and that the chunk-recycling boundary was visible. The Lab camera has since been brought closer. The visible chunk boundary is intentionally retained as a streaming diagnostic in this experiment; it is not an approved production-game presentation. TEUS should avoid visible chunk pop-in, but its production streaming/transition design remains a separate decision and must not inherit this Lab behavior by default. The owner subsequently confirmed that spatial presentation is smooth and acceptable and asked to leave the approximately 12 FPS observation alone unless it becomes a real problem; it is not being treated as a performance target.
+
+## Runtime diagnostics and scenarios
+
+The shared diagnostics panel now reports system hardware information, process/system CPU and RAM readings, Bevy mesh-allocator slab size/allocation count, and render-pass CPU/GPU spans where supported. Mesh allocator readings cover mesh buffers only, not all GPU memory. GPU timestamp data is available only on supported backends; the UI reports it as unavailable otherwise. System information is collected asynchronously and can be stale relative to the current frame.
+
+The experiment navigation provides a **Next scenario** control. Spatial scenarios start at the default position, beside the table collider, or one metre before the east chunk boundary. Physics scenarios use the default course or load 64 fixed-seed randomized bodies. Scenario selection is session-local and restarts the active experiment.
+
+Spatial terrain diagnostics report initial mesh/collider build time and subsequent window-update CPU time, mesh creation time, collider rebuild time, chunks added/removed, maximum update time, and cumulative update time. These measurements cover CPU-side geometry preparation and command queuing; they do not measure GPU upload completion or total memory use.
 
 ## Next technical sequence
 
-1. Verify the closer camera framing, grounding, obstacle collision, slopes, steps, and jumping on Android and desktop.
-2. Revisit the Android shadow-map memory failure and profile the spatial renderer's approximately 12 FPS observation and the earlier physics-course result, using frame-time distribution and Rapier step cost to separate rendering/frame pacing from physics work.
-3. Add CPU render-stage and GPU execution timings only through supported profiler instrumentation; do not infer either from frame intervals or scene counts.
-4. Add native process/system memory and GPU-resource metrics only where the platform/backend exposes trustworthy values; do not infer GPU memory from mesh payload estimates.
+1. Verify the closer camera framing, grounding, obstacle collision, slopes, steps, and jumping using the new spatial scenarios on Android and desktop.
+2. Revisit the shadow-enabled Android GPU out-of-memory failure using the new process/system and mesh-allocator readouts, comparing the same spatial scenario with shadows disabled and enabled. The measurements may narrow the search but cannot directly report total driver/GPU memory.
+3. Verify scenario cycling and the 64-body repeatable load on Android and desktop, then capture representative CPU, memory, render-pass, and terrain-window measurements.
+4. Use those measurements to decide whether mesh allocation, terrain generation, collider rebuilding, or shadow resources warrant targeted optimization. Do not optimize the approximately 12 FPS observation unless it becomes a real presentation or gameplay problem.
 5. Add predictive/asynchronous loading and local-origin rebasing only when the bounded window's behavior and resource costs are understood.
 6. Exercise the renderer with modular character layers and representative environment assets while measuring CPU/GPU/memory use on desktop and Android.
-6. Only after these contracts are proven, decide what can be adapted into TEUS. Do not copy Lab code into TEUS automatically.
+7. Only after these contracts are proven, decide what can be adapted into TEUS. Do not copy Lab code into TEUS automatically.

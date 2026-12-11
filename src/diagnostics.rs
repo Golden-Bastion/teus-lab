@@ -1,13 +1,19 @@
 //! Shared device and graphics-adapter diagnostics for the lab shell.
 
 use bevy::{
+    diagnostic::{
+        DiagnosticPath, DiagnosticsStore, SystemInfo, SystemInformationDiagnosticsPlugin,
+    },
     input::{
         mouse::{MouseScrollUnit, MouseWheel},
         touch::{TouchInput, TouchPhase},
     },
     picking::hover::HoverMap,
     prelude::*,
-    render::{renderer::RenderAdapterInfo, ExtractSchedule, MainWorld, RenderApp},
+    render::{
+        diagnostic::MeshAllocatorDiagnosticPlugin, renderer::RenderAdapterInfo, ExtractSchedule,
+        MainWorld, RenderApp,
+    },
     ui::UiGlobalTransform,
 };
 
@@ -271,9 +277,24 @@ fn update_diagnostics_scroll(
 fn update_diagnostics_panel(
     platform: Res<DevicePlatform>,
     adapter: Option<Res<GraphicsAdapterDiagnostics>>,
+    diagnostics: Option<Res<DiagnosticsStore>>,
+    system_info: Option<Res<SystemInfo>>,
+    time: Res<Time>,
+    mut refresh_timer: Local<f32>,
     mut labels: Query<&mut Text, With<DiagnosticsText>>,
 ) {
-    let content = diagnostics_text(&platform.0, adapter.as_deref());
+    *refresh_timer -= time.delta_secs();
+    if *refresh_timer > 0.0 {
+        return;
+    }
+    *refresh_timer = 0.25;
+
+    let content = diagnostics_text(
+        &platform.0,
+        adapter.as_deref(),
+        diagnostics.as_deref(),
+        system_info.as_deref(),
+    );
     for mut label in &mut labels {
         if label.0 != content {
             label.0.clone_from(&content);
@@ -323,28 +344,139 @@ fn android_device_label() -> Option<String> {
     .flatten()
 }
 
-fn diagnostics_text(platform: &str, adapter: Option<&GraphicsAdapterDiagnostics>) -> String {
-    let Some(adapter) = adapter else {
-        return format!("DEVICE  {platform}\nGRAPHICS  Initializing renderer…");
+fn diagnostics_text(
+    platform: &str,
+    adapter: Option<&GraphicsAdapterDiagnostics>,
+    diagnostics: Option<&DiagnosticsStore>,
+    system_info: Option<&SystemInfo>,
+) -> String {
+    let graphics = if let Some(adapter) = adapter {
+        let driver = if adapter.driver.is_empty() {
+            "Unknown".to_string()
+        } else if adapter.driver_info.is_empty() {
+            adapter.driver.clone()
+        } else {
+            format!("{} ({})", adapter.driver, adapter.driver_info)
+        };
+
+        format!(
+            "GPU  {}\nBackend  {}  ·  Type  {}\nDriver  {}\nVendor / device  {:04X}:{:04X}",
+            adapter.name,
+            adapter.backend,
+            adapter.device_type,
+            driver,
+            adapter.vendor,
+            adapter.device,
+        )
+    } else {
+        "GRAPHICS  Initializing renderer…".to_string()
     };
 
-    let driver = if adapter.driver.is_empty() {
-        "Unknown".to_string()
-    } else if adapter.driver_info.is_empty() {
-        adapter.driver.clone()
+    let hardware = system_info
+        .map(|info| {
+            format!(
+                "SYSTEM  {} · {}\nCPU  {} · {} cores\nRAM  {}",
+                info.os, info.kernel, info.cpu, info.core_count, info.memory
+            )
+        })
+        .unwrap_or_else(|| "SYSTEM  Hardware details unavailable".to_string());
+    let runtime = diagnostics
+        .map(runtime_diagnostics_text)
+        .unwrap_or_else(|| "RUNTIME  Diagnostics are initializing…".to_string());
+
+    format!("DEVICE  {platform}\n{graphics}\n{hardware}\n\n{runtime}")
+}
+
+fn runtime_diagnostics_text(diagnostics: &DiagnosticsStore) -> String {
+    let process_cpu = diagnostic_value(
+        diagnostics,
+        &SystemInformationDiagnosticsPlugin::PROCESS_CPU_USAGE,
+    );
+    let process_memory = diagnostic_value(
+        diagnostics,
+        &SystemInformationDiagnosticsPlugin::PROCESS_MEM_USAGE,
+    );
+    let system_cpu = diagnostic_value(
+        diagnostics,
+        &SystemInformationDiagnosticsPlugin::SYSTEM_CPU_USAGE,
+    );
+    let system_memory = diagnostic_value(
+        diagnostics,
+        &SystemInformationDiagnosticsPlugin::SYSTEM_MEM_USAGE,
+    );
+    let mesh_bytes = diagnostic_value(
+        diagnostics,
+        MeshAllocatorDiagnosticPlugin::slabs_size_diagnostic_path(),
+    );
+    let mesh_allocations = diagnostic_value(
+        diagnostics,
+        MeshAllocatorDiagnosticPlugin::allocations_diagnostic_path(),
+    );
+
+    let cpu_spans = render_timing_summary(diagnostics, "/elapsed_cpu");
+    let gpu_spans = render_timing_summary(diagnostics, "/elapsed_gpu");
+
+    let gpu_timing = if gpu_spans.is_empty() {
+        "not reported by the active backend/adapter".to_string()
     } else {
-        format!("{} ({})", adapter.driver, adapter.driver_info)
+        gpu_spans
     };
 
     format!(
-        "DEVICE  {platform}\nGPU  {}\nBackend  {}  ·  Type  {}\nDriver  {}\nVendor / device  {:04X}:{:04X}",
-        adapter.name,
-        adapter.backend,
-        adapter.device_type,
-        driver,
-        adapter.vendor,
-        adapter.device,
+        "RUNTIME  Process CPU: {}  ·  RAM: {} GiB\nSystem CPU: {}  ·  RAM used: {}\nGPU mesh buffers: {} MiB across {} mesh allocations\nRender CPU spans: {}\nRender GPU spans: {}\nGPU memory note: mesh buffers only; textures, shadow targets, and driver allocations are excluded.",
+        format_percent(process_cpu),
+        format_optional_number(process_memory, 3),
+        format_percent(system_cpu),
+        format_percent(system_memory),
+        format_optional_number(mesh_bytes.map(|bytes| bytes / (1024.0 * 1024.0)), 2),
+        mesh_allocations
+            .map(|count| format!("{count:.0}"))
+            .unwrap_or_else(|| "n/a".to_string()),
+        if cpu_spans.is_empty() {
+            "awaiting render-span samples".to_string()
+        } else {
+            cpu_spans
+        },
+        gpu_timing,
     )
+}
+
+fn diagnostic_value(diagnostics: &DiagnosticsStore, path: &DiagnosticPath) -> Option<f64> {
+    diagnostics
+        .get(path)
+        .and_then(|diagnostic| diagnostic.value())
+}
+
+fn format_percent(value: Option<f64>) -> String {
+    value
+        .map(|value| format!("{value:.1}%"))
+        .unwrap_or_else(|| "n/a".to_string())
+}
+
+fn format_optional_number(value: Option<f64>, decimals: usize) -> String {
+    value
+        .map(|value| format!("{:.*}", decimals, value))
+        .unwrap_or_else(|| "n/a".to_string())
+}
+
+fn render_timing_summary(diagnostics: &DiagnosticsStore, suffix: &str) -> String {
+    let mut timings = diagnostics
+        .iter()
+        .filter_map(|diagnostic| {
+            let path = diagnostic.path().as_str();
+            let label = path.strip_prefix("render/")?.strip_suffix(suffix)?;
+            let value = diagnostic.value()?;
+            Some((value, label.to_string()))
+        })
+        .collect::<Vec<_>>();
+    timings.sort_unstable_by(|left, right| right.0.total_cmp(&left.0));
+
+    timings
+        .into_iter()
+        .take(3)
+        .map(|(milliseconds, label)| format!("{label}: {milliseconds:.2} ms"))
+        .collect::<Vec<_>>()
+        .join("  ·  ")
 }
 
 #[cfg(test)]

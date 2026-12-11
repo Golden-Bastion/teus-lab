@@ -3,10 +3,13 @@ mod lab;
 mod physics_experiment;
 mod prototype;
 mod render_diagnostics;
+mod scenarios;
 
+use bevy::diagnostic::SystemInformationDiagnosticsPlugin;
 use bevy::image::ImagePlugin;
 use bevy::log::LogPlugin;
 use bevy::prelude::*;
+use bevy::render::diagnostic::{MeshAllocatorDiagnosticPlugin, RenderDiagnosticsPlugin};
 
 pub fn run() {
     let crashview_config = crashview::Config::new("TEUS Lab", env!("CARGO_PKG_VERSION"));
@@ -36,6 +39,9 @@ pub fn run() {
         .add_plugins(default_plugins)
         .add_plugins(crashview::viewer::CrashviewHealthyPlugin::default())
         .add_plugins(diagnostics::LabDiagnosticsPlugin)
+        .add_plugins(SystemInformationDiagnosticsPlugin)
+        .add_plugins(RenderDiagnosticsPlugin)
+        .add_plugins(MeshAllocatorDiagnosticPlugin)
         .add_plugins(lab::LabShellPlugin)
         .add_plugins(prototype::SpatialRendererPlugin)
         .add_plugins(render_diagnostics::SpatialRenderDiagnosticsPlugin)

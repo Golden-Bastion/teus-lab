@@ -27,6 +27,8 @@ use std::{collections::VecDeque, time::Instant};
 use bevy::core_pipeline::tonemapping::Tonemapping;
 
 #[cfg(feature = "physics-rapier")]
+use crate::scenarios::{ScenarioId, ScenarioRegistry, ScenarioTarget};
+#[cfg(feature = "physics-rapier")]
 use crate::{
     diagnostics::PhysicsTelemetryText,
     lab::{ExperimentEntity, LabScreen, LabUiEntity},
@@ -38,7 +40,8 @@ impl Plugin for PhysicsExperimentPlugin {
     fn build(&self, app: &mut App) {
         backend::install(app);
         #[cfg(feature = "physics-rapier")]
-        app.init_resource::<PhysicsRuntimeMetrics>()
+        app.add_systems(Startup, crate::scenarios::register_physics_scenarios)
+            .init_resource::<PhysicsRuntimeMetrics>()
             .init_resource::<PhysicsMotionObservation>()
             .init_resource::<CharacterControlInput>()
             .add_systems(
@@ -499,8 +502,9 @@ fn setup_course(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
+    scenarios: Res<ScenarioRegistry>,
 ) {
-    commands.insert_resource(PhysicsSpawnRandom::default());
+    let mut spawn_random = PhysicsSpawnRandom::default();
     commands.insert_resource(PhysicsRuntimeMetrics::default());
     commands.insert_resource(PhysicsMotionObservation::default());
     commands.spawn(physics_camera_bundle());
@@ -593,6 +597,21 @@ fn setup_course(
         ..default()
     });
     backend::spawn_motion_probe(&mut commands, &mut meshes, probe_material);
+
+    if scenarios.selected_id(ScenarioTarget::PhysicsCourse) == Some(ScenarioId::PhysicsBodyLoad64) {
+        for _ in 0..64 {
+            let spec = spawn_random.next_spawn_spec();
+            let mesh = spec.shape.mesh(&mut meshes);
+            let material = materials.add(StandardMaterial {
+                base_color: spec.color,
+                perceptual_roughness: 0.62,
+                ..default()
+            });
+            backend::spawn_dynamic_body(&mut commands, mesh, material, spec);
+        }
+    }
+
+    commands.insert_resource(spawn_random);
 }
 
 #[cfg(feature = "physics-rapier")]

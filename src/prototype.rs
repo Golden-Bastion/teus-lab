@@ -6,6 +6,7 @@
 use std::f32::consts::PI;
 use std::fs;
 use std::path::PathBuf;
+use std::time::Instant;
 
 use bevy::asset::RenderAssetUsages;
 use bevy::core_pipeline::tonemapping::Tonemapping;
@@ -34,6 +35,8 @@ use bevy_rapier3d::{
 #[cfg(feature = "physics-rapier")]
 use crate::lab::LabUiEntity;
 use crate::lab::{ExperimentEntity, LabScreen};
+#[cfg(feature = "physics-rapier")]
+use crate::scenarios::{ScenarioId, ScenarioRegistry, ScenarioTarget};
 
 const CHUNK_SIZE_METRES: usize = 16;
 const CHUNK_HALF_EXTENT: f32 = CHUNK_SIZE_METRES as f32 * 0.5;
@@ -87,9 +90,25 @@ struct SpatialTerrainCollision;
 struct SpatialTerrainMaterial(Handle<StandardMaterial>);
 
 #[cfg(feature = "physics-rapier")]
+#[derive(Default)]
+struct SpatialTerrainRuntimeMetrics {
+    initial_chunk_mesh_build_ms: f64,
+    initial_collision_build_ms: f64,
+    window_shift_count: u64,
+    last_window_update_ms: f64,
+    last_chunk_mesh_build_ms: f64,
+    last_collider_build_ms: f64,
+    last_chunks_added: usize,
+    last_chunks_removed: usize,
+    max_window_update_ms: f64,
+    total_window_update_ms: f64,
+}
+
+#[cfg(feature = "physics-rapier")]
 #[derive(Resource, Default)]
 struct SpatialChunkWindow {
     center: IVec2,
+    metrics: SpatialTerrainRuntimeMetrics,
 }
 
 #[derive(Component)]
@@ -169,7 +188,9 @@ impl Plugin for SpatialRendererPlugin {
         );
 
         #[cfg(feature = "physics-rapier")]
-        app.init_resource::<SpatialCharacterInput>()
+        app.add_systems(Startup, crate::scenarios::register_spatial_scenarios)
+            .init_resource::<SpatialCharacterInput>()
+            .init_resource::<SpatialChunkWindow>()
             .add_systems(
                 Update,
                 update_spatial_terrain_diagnostics.run_if(in_state(LabScreen::SpatialRenderer)),
@@ -285,9 +306,24 @@ fn setup(
     mut images: ResMut<Assets<Image>>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
+    #[cfg(feature = "physics-rapier")] scenarios: Res<ScenarioRegistry>,
+    #[cfg(feature = "physics-rapier")] mut chunk_window: ResMut<SpatialChunkWindow>,
 ) {
     #[cfg(feature = "physics-rapier")]
-    let initial_player_position = terrain_world_position(Vec2::new(2.0, 2.0));
+    let starting_grid = match scenarios
+        .selected_id(ScenarioTarget::SpatialRenderer)
+        .unwrap_or(ScenarioId::SpatialBaseline)
+    {
+        ScenarioId::SpatialObstacleCourse => Vec2::new(3.8, 6.0),
+        ScenarioId::SpatialChunkBoundary => Vec2::new(15.0, 6.0),
+        _ => Vec2::new(2.0, 2.0),
+    };
+    #[cfg(feature = "physics-rapier")]
+    let initial_player_position = terrain_world_position(starting_grid);
+    #[cfg(feature = "physics-rapier")]
+    {
+        *chunk_window = SpatialChunkWindow::default();
+    }
     #[cfg(feature = "physics-rapier")]
     let camera_target = initial_player_position;
     #[cfg(not(feature = "physics-rapier"))]
@@ -295,10 +331,6 @@ fn setup(
     let sprite_rotation = Quat::from_rotation_y(PI * 0.25);
 
     commands.spawn(spatial_camera_bundle(camera_target));
-    #[cfg(feature = "physics-rapier")]
-    commands.insert_resource(SpatialChunkWindow {
-        center: IVec2::ZERO,
-    });
 
     // Keep one directional light and a bounded cascade budget. L toggles its
     // shadow maps for a direct comparison against the same scene without them.
@@ -337,18 +369,36 @@ fn setup(
     });
     #[cfg(feature = "physics-rapier")]
     commands.insert_resource(SpatialTerrainMaterial(terrain_material.clone()));
+    #[cfg(feature = "physics-rapier")]
+    let mut initial_mesh_build_ms = 0.0;
     for chunk_z in -TERRAIN_CHUNK_WINDOW_RADIUS..=TERRAIN_CHUNK_WINDOW_RADIUS {
         for chunk_x in -TERRAIN_CHUNK_WINDOW_RADIUS..=TERRAIN_CHUNK_WINDOW_RADIUS {
-            spawn_terrain_chunk(
-                &mut commands,
-                &mut meshes,
-                &terrain_material,
-                IVec2::new(chunk_x, chunk_z),
-            );
+            #[cfg(feature = "physics-rapier")]
+            {
+                initial_mesh_build_ms += spawn_terrain_chunk(
+                    &mut commands,
+                    &mut meshes,
+                    &terrain_material,
+                    IVec2::new(chunk_x, chunk_z),
+                );
+            }
+            #[cfg(not(feature = "physics-rapier"))]
+            {
+                spawn_terrain_chunk(
+                    &mut commands,
+                    &mut meshes,
+                    &terrain_material,
+                    IVec2::new(chunk_x, chunk_z),
+                );
+            }
         }
     }
     #[cfg(feature = "physics-rapier")]
-    spawn_spatial_terrain_collision(&mut commands, IVec2::ZERO);
+    {
+        chunk_window.metrics.initial_chunk_mesh_build_ms = initial_mesh_build_ms;
+        chunk_window.metrics.initial_collision_build_ms =
+            spawn_spatial_terrain_collision(&mut commands, IVec2::ZERO);
+    }
 
     // A wall is represented as a horizontal top and separate vertical face
     // pieces. The depth buffer, not hand-authored sprite Z values, resolves
@@ -645,7 +695,8 @@ fn spawn_terrain_chunk(
     meshes: &mut Assets<Mesh>,
     material: &Handle<StandardMaterial>,
     coordinate: IVec2,
-) {
+) -> f64 {
+    let started = Instant::now();
     let geometry = test_heightfield_geometry(coordinate, CHUNK_SIZE_METRES);
     let chunk_translation = Vec3::new(
         coordinate.x as f32 * CHUNK_SIZE_METRES as f32,
@@ -669,6 +720,8 @@ fn spawn_terrain_chunk(
     commands
         .entity(_entity)
         .insert(SpatialTerrainChunk(coordinate));
+
+    started.elapsed().as_secs_f64() * 1000.0
 }
 
 struct TestHeightfieldGeometry {
@@ -747,19 +800,23 @@ fn terrain_window_collider(center: IVec2) -> Collider {
 }
 
 #[cfg(feature = "physics-rapier")]
-fn spawn_spatial_terrain_collision(commands: &mut Commands, center: IVec2) {
+fn spawn_spatial_terrain_collision(commands: &mut Commands, center: IVec2) -> f64 {
+    let started = Instant::now();
+    let collider = terrain_window_collider(center);
+    let elapsed_ms = started.elapsed().as_secs_f64() * 1000.0;
     commands.spawn((
         ExperimentEntity,
         SpatialTerrainCollision,
         Name::new("Continuous 3 x 3 terrain collision window"),
         RigidBody::Fixed,
-        terrain_window_collider(center),
+        collider,
         Transform::from_xyz(
             center.x as f32 * CHUNK_SIZE_METRES as f32,
             0.0,
             center.y as f32 * CHUNK_SIZE_METRES as f32,
         ),
     ));
+    elapsed_ms
 }
 
 fn build_test_heightfield(geometry: &TestHeightfieldGeometry) -> Mesh {
@@ -816,6 +873,10 @@ fn sync_spatial_chunk_window(
         return;
     }
     window.center = center;
+    let update_started = Instant::now();
+    let mut chunk_mesh_build_ms = 0.0;
+    let mut chunks_added = 0;
+    let mut chunks_removed = 0;
 
     let collision_transform = Transform::from_xyz(
         center.x as f32 * CHUNK_SIZE_METRES as f32,
@@ -823,11 +884,15 @@ fn sync_spatial_chunk_window(
         center.y as f32 * CHUNK_SIZE_METRES as f32,
     );
     if let Ok(entity) = collision_entities.single() {
+        let collider_started = Instant::now();
+        let collider = terrain_window_collider(center);
+        window.metrics.last_collider_build_ms = collider_started.elapsed().as_secs_f64() * 1000.0;
         commands
             .entity(entity)
-            .insert((terrain_window_collider(center), collision_transform));
+            .insert((collider, collision_transform));
     } else {
-        spawn_spatial_terrain_collision(&mut commands, center);
+        window.metrics.last_collider_build_ms =
+            spawn_spatial_terrain_collision(&mut commands, center);
     }
 
     for (entity, chunk) in &chunks {
@@ -836,6 +901,7 @@ fn sync_spatial_chunk_window(
             || distance.y.abs() > TERRAIN_CHUNK_WINDOW_RADIUS
         {
             commands.entity(entity).despawn();
+            chunks_removed += 1;
         }
     }
 
@@ -847,9 +913,22 @@ fn sync_spatial_chunk_window(
             if chunks.iter().any(|(_, chunk)| chunk.0 == coordinate) {
                 continue;
             }
-            spawn_terrain_chunk(&mut commands, &mut meshes, &material.0, coordinate);
+            chunk_mesh_build_ms +=
+                spawn_terrain_chunk(&mut commands, &mut meshes, &material.0, coordinate);
+            chunks_added += 1;
         }
     }
+
+    window.metrics.last_chunk_mesh_build_ms = chunk_mesh_build_ms;
+    window.metrics.last_chunks_added = chunks_added;
+    window.metrics.last_chunks_removed = chunks_removed;
+    window.metrics.last_window_update_ms = update_started.elapsed().as_secs_f64() * 1000.0;
+    window.metrics.max_window_update_ms = window
+        .metrics
+        .max_window_update_ms
+        .max(window.metrics.last_window_update_ms);
+    window.metrics.total_window_update_ms += window.metrics.last_window_update_ms;
+    window.metrics.window_shift_count += 1;
 }
 
 #[cfg(feature = "physics-rapier")]
@@ -1124,6 +1203,7 @@ fn setup_spatial_character_controls(
 #[cfg(feature = "physics-rapier")]
 fn update_spatial_terrain_diagnostics(
     time: Res<Time>,
+    window: Res<SpatialChunkWindow>,
     mut refresh_elapsed: Local<f32>,
     chunks: Query<(), With<SpatialTerrainChunk>>,
     colliders: Query<(), With<SpatialTerrainCollision>>,
@@ -1151,10 +1231,21 @@ fn update_spatial_terrain_diagnostics(
         collider_count * TERRAIN_WINDOW_SIZE_METRES * TERRAIN_WINDOW_SIZE_METRES * 2;
     let collider_bytes = collision_vertices * 12 + collision_triangles * 12;
 
+    let metrics = &window.metrics;
     let content = format!(
-        "Render chunks: {chunk_count}/9\nMesh: {mesh_vertices} vertices | {mesh_triangles} triangles\nRaw input estimate: mesh {:.1} KiB | collider {:.1} KiB\nGPU copies and engine/backend overhead excluded",
+        "Render chunks: {chunk_count}/9\nMesh: {mesh_vertices} vertices | {mesh_triangles} triangles\nRaw input estimate: mesh {:.1} KiB | collider {:.1} KiB\nInitial CPU build: meshes {:.2} ms | collider {:.2} ms\nWindow shifts: {} | last update {:.2} ms | max {:.2} ms\nLast shift: +{} / -{} chunks | mesh {:.2} ms | collider {:.2} ms\nCumulative window-update CPU: {:.2} ms\nGPU copies and engine/backend overhead excluded",
         mesh_bytes as f64 / 1024.0,
         collider_bytes as f64 / 1024.0,
+        metrics.initial_chunk_mesh_build_ms,
+        metrics.initial_collision_build_ms,
+        metrics.window_shift_count,
+        metrics.last_window_update_ms,
+        metrics.max_window_update_ms,
+        metrics.last_chunks_added,
+        metrics.last_chunks_removed,
+        metrics.last_chunk_mesh_build_ms,
+        metrics.last_collider_build_ms,
+        metrics.total_window_update_ms,
     );
 
     for mut label in &mut labels {
