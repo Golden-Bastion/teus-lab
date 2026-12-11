@@ -331,7 +331,7 @@ fn setup_navigation(
                             move |_activate: On<Activate>,
                                   mut registry: ResMut<ScenarioRegistry>,
                                   mut next: ResMut<NextState<LabScreen>>| {
-                                let _ = registry.cycle(target);
+                                registry.cycle(target);
                                 next.set(LabScreen::Restarting);
                             },
                         ),
