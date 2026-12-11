@@ -11,7 +11,7 @@ The intended result is a genuinely three-dimensional world with a flexible three
 - A rolling 3 × 3 window of nine adjacent 16 × 16 m horizontal render chunks.
 - Each render chunk uses a 17 × 17 vertex heightfield sampled at one-metre intervals, including shared boundary vertices. The geometry layout mirrors TEUS's current base chunk and surface-heightfield contract.
 - One deterministic world-space height function produces identical positions and normals at shared edges between neighboring chunks.
-- The 3 × 3 render window is recentered around the player when `physics-rapier` is enabled; terrain mesh residency is capped at nine chunks.
+- The 3 × 3 render window is recentered around the player when `physics-rapier` is enabled; terrain mesh residency is capped at nine chunks. The nine chunk entities and their mesh asset handles are retained and reassigned to new coordinates on window shifts instead of despawning and recreating entities/assets. Mesh vertex/index data is still regenerated for each newly assigned chunk, and the renderer still has to process the updated mesh data.
 - X/Z are horizontal, Y is elevation, and one world unit is one metre.
 - A real indexed 3D triangle mesh with generated surface normals and UV coordinates.
 - Smooth deterministic placeholder elevations so terrain shape, depth, normals, and lighting can be inspected without introducing a second geography implementation.
@@ -19,7 +19,8 @@ The intended result is a genuinely three-dimensional world with a flexible three
 - A closer, smoothly following camera preserves the flexible three-quarter orthographic framing; it does not rotate or snap to an isometric grid.
 - With `physics-rapier`, the spatial renderer uses the same scrollable top-right diagnostics-panel layout as the physics course: device/GPU information, a one-second rolling FPS average, last-frame and 95th-percentile frame times, Rapier step/simulation telemetry, player grounded/airborne state and position, and terrain residency.
 - The simulation/real-time ratio reports whether physics time advances at the same rate as wall-clock time. A value near 1× is compatible with low render FPS because Rapier may execute multiple fixed steps between rendered frames.
-- Terrain diagnostics report active render chunks, mesh vertex/triangle counts, and approximate raw CPU geometry-input payload sizes for render meshes and the connected collider. They explicitly exclude engine/backend overhead and GPU allocations.
+- Terrain diagnostics report active render chunks, mesh vertex/triangle counts, approximate raw CPU geometry-input payload sizes for render meshes and the connected collider, and the number of retained mesh slots reassigned on the last window shift. They explicitly exclude engine/backend overhead and GPU allocations.
+- Two repeatable spatial workload scenarios spawn 48 static props with identical transforms and one shared material: one uses a single shared mesh asset, the other uses 48 independent but identical mesh assets. Diagnostics report prop entity count and unique mesh-asset count. This isolates asset sharing while keeping scene entity count and material count constant; it does not claim a specific GPU draw-call count or guarantee that the backend uses hardware instancing.
 - A directional light, bounded shadow cascade, nearest-neighbour image sampling, and a selectable no-shadow build remain in place.
 - The shared spatial diagnostics panel includes informational render-configuration/workload readouts: physical output resolution/scale factor, camera MSAA, shadow enablement/map size, mesh-instance count, and referenced vertex-instance count. These are not interactive settings; mesh instances are not GPU draw calls, and the panel does not present frame intervals or scene estimates as CPU/GPU profiler timings.
 - With `physics-rapier`, the render chunks are paired with one connected 49 × 49 vertex / 48 × 48 m Rapier trimesh collider for the active window. The collider uses the same world-space height function and `FIX_INTERNAL_EDGES`, making render-chunk seams internal to one collider.
@@ -39,7 +40,7 @@ This increment does not yet implement:
 - Camera zoom, rotation, or room-aware framing.
 - Predictive/asynchronous streaming beyond the bounded 3 × 3 window.
 - Local-origin rebasing; the prototype still uses floating-point world transforms and is not designed for unbounded travel.
-- Authored indoor/underground geometry, destructible structures, or water volumes.
+- Authored indoor/underground geometry or water volumes. Destructible environments are explicitly out of scope for TEUS.
 - Integration with TEUS runtime data or the production game renderer.
 - Total GPU memory including textures, shadow maps, swapchain and driver allocations; the shared diagnostics panel exposes only Bevy mesh-allocator slab measurements plus process/system CPU and RAM. GPU render timings are unavailable on backends without timestamp-query support. System-information values are sampled asynchronously and may be stale relative to the current frame.
 
@@ -55,16 +56,22 @@ The owner also noted that the camera felt too distant and that the chunk-recycli
 
 The shared diagnostics panel now reports system hardware information, process/system CPU and RAM readings, Bevy mesh-allocator slab size/allocation count, and render-pass CPU/GPU spans where supported. Mesh allocator readings cover mesh buffers only, not all GPU memory. GPU timestamp data is available only on supported backends; the UI reports it as unavailable otherwise. System information is collected asynchronously and can be stale relative to the current frame.
 
-The experiment navigation provides a **Next scenario** control. Spatial scenarios start at the default position, beside the table collider, or one metre before the east chunk boundary. Physics scenarios use the default course or load 64 fixed-seed randomized bodies. Scenario selection is session-local and restarts the active experiment.
+The experiment navigation provides a **Next scenario** control. Spatial scenarios start at the default position, beside the table collider, or one metre before the east chunk boundary, and include shared-mesh and unique-mesh 48-prop workloads. Physics scenarios use the default course or load 64 fixed-seed randomized bodies. Scenario selection is session-local and restarts the active experiment.
 
-Spatial terrain diagnostics report initial mesh/collider build time and subsequent window-update CPU time, mesh creation time, collider rebuild time, chunks added/removed, maximum update time, and cumulative update time. These measurements cover CPU-side geometry preparation and command queuing; they do not measure GPU upload completion or total memory use.
+Spatial terrain diagnostics report initial mesh/collider build time and subsequent window-update CPU time, mesh-data rebuild time, collider rebuild time, recycled mesh-slot count, maximum update time, and cumulative update time. The render window retains nine entities and mesh handles; each shift rewrites the mesh data of outgoing slots and moves them to the missing coordinates. The connected physics collider is still rebuilt on a shift. These measurements cover CPU-side geometry preparation and command queuing; they do not measure GPU upload completion or total memory use.
+
+## Static resource reuse increment
+
+The terrain window now uses a fixed nine-slot mesh cache. Crossing a chunk boundary does not create or destroy terrain entities or mesh assets; it regenerates the mesh data in the outgoing slots and reassigns those slots to the missing chunk coordinates. This bounds mesh-asset/entity residency and avoids repeated asset allocation, but does not cache the generated geometry for previously visited coordinates. The connected Rapier terrain collider is still rebuilt when the window shifts.
+
+The shared/unique prop scenarios compare mesh-handle reuse independently of entity count and material count. Shared mesh handles are a resource-sharing technique; the diagnostics do not expose actual draw calls, and no hardware-instancing or performance benefit is claimed until measured on target devices.
 
 ## Next technical sequence
 
 1. Verify the closer camera framing, grounding, obstacle collision, slopes, steps, and jumping using the new spatial scenarios on Android and desktop.
 2. Revisit the shadow-enabled Android GPU out-of-memory failure using the new process/system and mesh-allocator readouts, comparing the same spatial scenario with shadows disabled and enabled. The measurements may narrow the search but cannot directly report total driver/GPU memory.
 3. Verify scenario cycling and the 64-body repeatable load on Android and desktop, then capture representative CPU, memory, render-pass, and terrain-window measurements.
-4. Use those measurements to decide whether mesh allocation, terrain generation, collider rebuilding, or shadow resources warrant targeted optimization. Do not optimize the approximately 12 FPS observation unless it becomes a real presentation or gameplay problem.
+4. Compare the fixed-slot terrain cache and shared/unique prop workloads on representative devices. Use those measurements to decide whether mesh allocation, terrain generation, collider rebuilding, or shadow resources warrant further targeted optimization. Do not optimize the approximately 12 FPS observation unless it becomes a real presentation or gameplay problem.
 5. Add predictive/asynchronous loading and local-origin rebasing only when the bounded window's behavior and resource costs are understood.
 6. Exercise the renderer with modular character layers and representative environment assets while measuring CPU/GPU/memory use on desktop and Android.
 7. Only after these contracts are proven, decide what can be adapted into TEUS. Do not copy Lab code into TEUS automatically.

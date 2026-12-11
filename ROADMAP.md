@@ -36,10 +36,18 @@
 - [x] Replace the fixed 60-frame FPS average with a one-second rolling window and report last-frame and 95th-percentile frame times.
 - [x] Add render-configuration/workload readouts to the shared spatial diagnostics panel, reporting output resolution, camera MSAA, shadow-map configuration, mesh-instance count, and referenced vertex-instance count; explicitly distinguish these informational values from GPU draw calls or timings.
 
+## Static resource reuse increment
+
+- [x] Keep the bounded spatial renderer's nine terrain entities and mesh asset handles resident while recycling their coordinates and rebuilding mesh data in place when the player crosses chunk boundaries.
+- [x] Add repeatable 48-prop scenarios comparing one shared mesh asset against independent identical mesh assets while keeping entity transforms and material count constant.
+- [x] Report recycled terrain mesh slots, benchmark prop count, and unique benchmark mesh-asset count in spatial diagnostics.
+- [ ] Compare terrain-window shift CPU time and mesh-allocator behavior before/after recycling on Android; confirm the nine mesh allocations remain stable across repeated boundary crossings.
+- [ ] Compare shared-mesh and unique-mesh prop scenarios on Android and desktop, recording FPS/frame-time, CPU/GPU timings where supported, mesh allocator data, and visual correctness. Do not infer draw-call reduction from asset-handle reuse alone.
+
 ## Next
 
 - [x] Add process/system CPU and memory diagnostics, system hardware details, GPU mesh-allocator slab/allocations metrics, and Bevy render-pass CPU/GPU timing where the active backend supports timestamp queries; explicitly label unsupported timings and partial GPU-memory coverage.
-- [x] Add a scenario registry with selectable spatial baseline, obstacle-approach, chunk-boundary, physics-baseline, and deterministic 64-body load scenarios.
+- [x] Add a scenario registry with selectable spatial baseline, obstacle-approach, chunk-boundary, shared-mesh/unique-mesh prop comparisons, physics-baseline, and deterministic 64-body load scenarios.
 - [x] Compare character movement using Rapier's native kinematic character controller with desktop keyboard and Android touch controls; the owner selected Rapier for the Lab.
 - [x] Add character grounded/airborne and position readout; reduce physics diagnostics text to viewport-relative sizing.
 - [x] Combine device/GPU diagnostics, physics telemetry, and random-body controls in one scrollable top-right physics panel; keep navigation at the top-left.
@@ -48,7 +56,7 @@
 - [ ] Verify selection persistence and experiment switching on Android.
 - [ ] Record representative Android runtime and performance observations for each experiment.
 - [x] Add Bevy render-pass CPU timing and GPU timestamp diagnostics where supported; GPU timing remains unavailable on backends without timestamp-query support.
-- [x] Instrument initial terrain mesh/collider construction and later chunk-window rebuild CPU costs, including chunk additions/removals and maximum observed update time.
+- [x] Instrument initial terrain mesh/collider construction and later chunk-window rebuild CPU costs, including recycled mesh slots and maximum observed update time.
 - [ ] Verify the new process/memory, render timing, scenario cycling, deterministic load, and terrain-rebuild diagnostics on Android and desktop; record actual device/backend observations.
 - [ ] Use the first representative measurements to decide whether terrain-window generation, mesh allocation, collision rebuilding, or shadow resources need a separate optimization. Current mesh allocator diagnostics are not total GPU memory, and system memory readings are not GPU memory.
 

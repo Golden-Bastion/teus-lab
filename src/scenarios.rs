@@ -14,6 +14,8 @@ pub(crate) enum ScenarioId {
     SpatialBaseline,
     SpatialObstacleCourse,
     SpatialChunkBoundary,
+    SpatialSharedMeshes,
+    SpatialUniqueMeshes,
     PhysicsBaseline,
     PhysicsBodyLoad64,
 }
@@ -124,6 +126,18 @@ pub(crate) fn register_spatial_scenarios(mut registry: ResMut<ScenarioRegistry>)
         ScenarioId::SpatialChunkBoundary,
         "Chunk-boundary traversal",
         "Starts one metre before the east terrain-window boundary.",
+    ));
+    registry.register(ScenarioDefinition::new(
+        ScenarioTarget::SpatialRenderer,
+        ScenarioId::SpatialSharedMeshes,
+        "Shared-mesh prop load",
+        "Renders 48 repeated static props using one shared mesh asset and one material.",
+    ));
+    registry.register(ScenarioDefinition::new(
+        ScenarioTarget::SpatialRenderer,
+        ScenarioId::SpatialUniqueMeshes,
+        "Unique-mesh prop load",
+        "Renders the same 48 static props with independent but identical mesh assets.",
     ));
 }
 

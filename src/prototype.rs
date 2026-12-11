@@ -3,6 +3,8 @@
 //! The lab owns its camera, scene, materials, and demo motion. It reads local
 //! reference assets and has no dependency on the TEUS game crate.
 
+#[cfg(feature = "physics-rapier")]
+use std::collections::HashSet;
 use std::f32::consts::PI;
 use std::fs;
 use std::path::PathBuf;
@@ -86,8 +88,8 @@ struct SpatialTerrainChunk(IVec2);
 struct SpatialTerrainCollision;
 
 #[cfg(feature = "physics-rapier")]
-#[derive(Resource)]
-struct SpatialTerrainMaterial(Handle<StandardMaterial>);
+#[derive(Component)]
+struct SpatialBenchmarkProp;
 
 #[cfg(feature = "physics-rapier")]
 #[derive(Default)]
@@ -98,8 +100,7 @@ struct SpatialTerrainRuntimeMetrics {
     last_window_update_ms: f64,
     last_chunk_mesh_build_ms: f64,
     last_collider_build_ms: f64,
-    last_chunks_added: usize,
-    last_chunks_removed: usize,
+    last_chunks_recycled: usize,
     max_window_update_ms: f64,
     total_window_update_ms: f64,
 }
@@ -310,10 +311,11 @@ fn setup(
     #[cfg(feature = "physics-rapier")] mut chunk_window: ResMut<SpatialChunkWindow>,
 ) {
     #[cfg(feature = "physics-rapier")]
-    let starting_grid = match scenarios
+    let selected_scenario = scenarios
         .selected_id(ScenarioTarget::SpatialRenderer)
-        .unwrap_or(ScenarioId::SpatialBaseline)
-    {
+        .unwrap_or(ScenarioId::SpatialBaseline);
+    #[cfg(feature = "physics-rapier")]
+    let starting_grid = match selected_scenario {
         ScenarioId::SpatialObstacleCourse => Vec2::new(3.8, 6.0),
         ScenarioId::SpatialChunkBoundary => Vec2::new(15.0, 6.0),
         _ => Vec2::new(2.0, 2.0),
@@ -367,8 +369,6 @@ fn setup(
         metallic: 0.0,
         ..default()
     });
-    #[cfg(feature = "physics-rapier")]
-    commands.insert_resource(SpatialTerrainMaterial(terrain_material.clone()));
     #[cfg(feature = "physics-rapier")]
     let mut initial_mesh_build_ms = 0.0;
     for chunk_z in -TERRAIN_CHUNK_WINDOW_RADIUS..=TERRAIN_CHUNK_WINDOW_RADIUS {
@@ -493,6 +493,17 @@ fn setup(
             .with_scale(Vec3::new(1.35, 1.05, 1.15)),
     ));
 
+    #[cfg(feature = "physics-rapier")]
+    match selected_scenario {
+        ScenarioId::SpatialSharedMeshes => {
+            spawn_mesh_reuse_benchmark(&mut commands, &mut meshes, &mut materials, true);
+        }
+        ScenarioId::SpatialUniqueMeshes => {
+            spawn_mesh_reuse_benchmark(&mut commands, &mut meshes, &mut materials, false);
+        }
+        _ => {}
+    }
+
     let atlas_frames = build_walk_frames(&mut meshes, Vec2::new(0.82, 1.22));
     commands.spawn((
         ExperimentEntity,
@@ -521,6 +532,43 @@ fn setup(
     info!(
         "Spatial renderer: rolling 3 x 3 terrain window of 16 m chunks with shared world-space height samples; L toggles directional-light shadow maps."
     );
+}
+
+#[cfg(feature = "physics-rapier")]
+fn spawn_mesh_reuse_benchmark(
+    commands: &mut Commands,
+    meshes: &mut Assets<Mesh>,
+    materials: &mut Assets<StandardMaterial>,
+    share_mesh: bool,
+) {
+    let material = materials.add(StandardMaterial {
+        base_color: Color::srgb(0.34, 0.29, 0.21),
+        perceptual_roughness: 1.0,
+        metallic: 0.0,
+        ..default()
+    });
+    let shared_mesh = share_mesh.then(|| meshes.add(Cuboid::new(0.34, 0.22, 0.34)));
+
+    // Keep entity count, transforms, and material count identical between
+    // scenarios. Only mesh-asset sharing differs.
+    for row in 0..6 {
+        for column in 0..8 {
+            let mesh = if let Some(shared_mesh) = &shared_mesh {
+                shared_mesh.clone()
+            } else {
+                meshes.add(Cuboid::new(0.34, 0.22, 0.34))
+            };
+            let grid_position = Vec2::new(1.0 + column as f32 * 2.0, 1.0 + row as f32 * 2.5);
+            let ground = terrain_world_position(grid_position);
+            commands.spawn((
+                ExperimentEntity,
+                SpatialBenchmarkProp,
+                Mesh3d(mesh),
+                MeshMaterial3d(material.clone()),
+                Transform::from_translation(ground + Vec3::Y * 0.11),
+            ));
+        }
+    }
 }
 
 fn load_spatial_image(images: &mut Assets<Image>, reference: &str) -> Handle<Image> {
@@ -706,10 +754,7 @@ fn spawn_terrain_chunk(
     let _entity = commands
         .spawn((
             ExperimentEntity,
-            Name::new(format!(
-                "16 m terrain chunk ({}, {})",
-                coordinate.x, coordinate.y
-            )),
+            Name::new("Reusable 16 m terrain mesh slot"),
             Mesh3d(meshes.add(build_test_heightfield(&geometry))),
             MeshMaterial3d(material.clone()),
             Transform::from_translation(chunk_translation),
@@ -858,10 +903,9 @@ fn test_terrain_height(world_x: f32, world_z: f32) -> f32 {
 fn sync_spatial_chunk_window(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
-    material: Res<SpatialTerrainMaterial>,
     mut window: ResMut<SpatialChunkWindow>,
     player: Query<&Transform, With<SpatialCharacter>>,
-    chunks: Query<(Entity, &SpatialTerrainChunk)>,
+    mut chunks: Query<(&mut SpatialTerrainChunk, &Mesh3d, &mut Transform)>,
     collision_entities: Query<Entity, With<SpatialTerrainCollision>>,
 ) {
     let Ok(player_transform) = player.single() else {
@@ -875,8 +919,6 @@ fn sync_spatial_chunk_window(
     window.center = center;
     let update_started = Instant::now();
     let mut chunk_mesh_build_ms = 0.0;
-    let mut chunks_added = 0;
-    let mut chunks_removed = 0;
 
     let collision_transform = Transform::from_xyz(
         center.x as f32 * CHUNK_SIZE_METRES as f32,
@@ -895,33 +937,52 @@ fn sync_spatial_chunk_window(
             spawn_spatial_terrain_collision(&mut commands, center);
     }
 
-    for (entity, chunk) in &chunks {
-        let distance = chunk.0 - center;
-        if distance.x.abs() > TERRAIN_CHUNK_WINDOW_RADIUS
-            || distance.y.abs() > TERRAIN_CHUNK_WINDOW_RADIUS
-        {
-            commands.entity(entity).despawn();
-            chunks_removed += 1;
-        }
-    }
-
+    // The active window always owns nine mesh assets/entities. Reassign the
+    // outgoing slots to missing coordinates instead of despawning entities
+    // and allocating replacement meshes on every boundary crossing.
+    let current_coordinates: Vec<IVec2> = chunks.iter_mut().map(|(chunk, _, _)| chunk.0).collect();
+    let mut missing_coordinates = Vec::new();
     for chunk_z in center.y - TERRAIN_CHUNK_WINDOW_RADIUS..=center.y + TERRAIN_CHUNK_WINDOW_RADIUS {
         for chunk_x in
             center.x - TERRAIN_CHUNK_WINDOW_RADIUS..=center.x + TERRAIN_CHUNK_WINDOW_RADIUS
         {
             let coordinate = IVec2::new(chunk_x, chunk_z);
-            if chunks.iter().any(|(_, chunk)| chunk.0 == coordinate) {
-                continue;
+            if !current_coordinates.contains(&coordinate) {
+                missing_coordinates.push(coordinate);
             }
-            chunk_mesh_build_ms +=
-                spawn_terrain_chunk(&mut commands, &mut meshes, &material.0, coordinate);
-            chunks_added += 1;
         }
     }
 
+    let mut recycled = 0;
+    for (mut chunk, mesh, mut transform) in &mut chunks {
+        if recycled >= missing_coordinates.len() {
+            break;
+        }
+        let distance = chunk.0 - center;
+        if distance.x.abs() <= TERRAIN_CHUNK_WINDOW_RADIUS
+            && distance.y.abs() <= TERRAIN_CHUNK_WINDOW_RADIUS
+        {
+            continue;
+        }
+
+        let coordinate = missing_coordinates[recycled];
+        let mesh_started = Instant::now();
+        let geometry = test_heightfield_geometry(coordinate, CHUNK_SIZE_METRES);
+        if let Some(mut mesh_asset) = meshes.get_mut(mesh.0.id()) {
+            *mesh_asset = build_test_heightfield(&geometry);
+        }
+        chunk.0 = coordinate;
+        transform.translation = Vec3::new(
+            coordinate.x as f32 * CHUNK_SIZE_METRES as f32,
+            0.0,
+            coordinate.y as f32 * CHUNK_SIZE_METRES as f32,
+        );
+        chunk_mesh_build_ms += mesh_started.elapsed().as_secs_f64() * 1000.0;
+        recycled += 1;
+    }
+
     window.metrics.last_chunk_mesh_build_ms = chunk_mesh_build_ms;
-    window.metrics.last_chunks_added = chunks_added;
-    window.metrics.last_chunks_removed = chunks_removed;
+    window.metrics.last_chunks_recycled = recycled;
     window.metrics.last_window_update_ms = update_started.elapsed().as_secs_f64() * 1000.0;
     window.metrics.max_window_update_ms = window
         .metrics
@@ -1207,6 +1268,7 @@ fn update_spatial_terrain_diagnostics(
     mut refresh_elapsed: Local<f32>,
     chunks: Query<(), With<SpatialTerrainChunk>>,
     colliders: Query<(), With<SpatialTerrainCollision>>,
+    benchmark_props: Query<&Mesh3d, With<SpatialBenchmarkProp>>,
     mut labels: Query<&mut Text, With<SpatialTerrainDiagnosticsText>>,
 ) {
     *refresh_elapsed += time.delta_secs();
@@ -1226,6 +1288,12 @@ fn update_spatial_terrain_diagnostics(
     // structures; it is not a measurement of total memory consumption.
     let mesh_bytes = chunk_count * (mesh_vertices_per_chunk * 32 + mesh_triangles_per_chunk * 12);
     let collider_count = colliders.iter().count();
+    let benchmark_prop_count = benchmark_props.iter().count();
+    let unique_benchmark_meshes = benchmark_props
+        .iter()
+        .map(|mesh| mesh.0.id())
+        .collect::<HashSet<_>>()
+        .len();
     let collision_vertices = collider_count * (TERRAIN_WINDOW_SIZE_METRES + 1).pow(2);
     let collision_triangles =
         collider_count * TERRAIN_WINDOW_SIZE_METRES * TERRAIN_WINDOW_SIZE_METRES * 2;
@@ -1233,7 +1301,7 @@ fn update_spatial_terrain_diagnostics(
 
     let metrics = &window.metrics;
     let content = format!(
-        "Render chunks: {chunk_count}/9\nMesh: {mesh_vertices} vertices | {mesh_triangles} triangles\nRaw input estimate: mesh {:.1} KiB | collider {:.1} KiB\nInitial CPU build: meshes {:.2} ms | collider {:.2} ms\nWindow shifts: {} | last update {:.2} ms | max {:.2} ms\nLast shift: +{} / -{} chunks | mesh {:.2} ms | collider {:.2} ms\nCumulative window-update CPU: {:.2} ms\nGPU copies and engine/backend overhead excluded",
+        "Render chunks: {chunk_count}/9\nMesh: {mesh_vertices} vertices | {mesh_triangles} triangles\nRaw input estimate: mesh {:.1} KiB | collider {:.1} KiB\nInitial CPU build: meshes {:.2} ms | collider {:.2} ms\nWindow shifts: {} | last update {:.2} ms | max {:.2} ms\nLast shift: {} cached meshes reassigned | mesh {:.2} ms | collider {:.2} ms\nRepeated props: {benchmark_prop_count} entities | {unique_benchmark_meshes} unique mesh assets\nCumulative window-update CPU: {:.2} ms\nGPU copies and engine/backend overhead excluded",
         mesh_bytes as f64 / 1024.0,
         collider_bytes as f64 / 1024.0,
         metrics.initial_chunk_mesh_build_ms,
@@ -1241,8 +1309,7 @@ fn update_spatial_terrain_diagnostics(
         metrics.window_shift_count,
         metrics.last_window_update_ms,
         metrics.max_window_update_ms,
-        metrics.last_chunks_added,
-        metrics.last_chunks_removed,
+        metrics.last_chunks_recycled,
         metrics.last_chunk_mesh_build_ms,
         metrics.last_collider_build_ms,
         metrics.total_window_update_ms,
