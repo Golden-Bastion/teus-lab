@@ -92,10 +92,6 @@ struct SpatialTerrainCollision;
 struct SpatialBenchmarkProp;
 
 #[cfg(feature = "physics-rapier")]
-#[derive(Resource)]
-struct SpatialTerrainMaterial(Handle<StandardMaterial>);
-
-#[cfg(feature = "physics-rapier")]
 #[derive(Default)]
 struct SpatialTerrainRuntimeMetrics {
     initial_chunk_mesh_build_ms: f64,
@@ -374,8 +370,6 @@ fn setup(
         ..default()
     });
     #[cfg(feature = "physics-rapier")]
-    commands.insert_resource(SpatialTerrainMaterial(terrain_material.clone()));
-    #[cfg(feature = "physics-rapier")]
     let mut initial_mesh_build_ms = 0.0;
     for chunk_z in -TERRAIN_CHUNK_WINDOW_RADIUS..=TERRAIN_CHUNK_WINDOW_RADIUS {
         for chunk_x in -TERRAIN_CHUNK_WINDOW_RADIUS..=TERRAIN_CHUNK_WINDOW_RADIUS {
@@ -559,12 +553,11 @@ fn spawn_mesh_reuse_benchmark(
     // scenarios. Only mesh-asset sharing differs.
     for row in 0..6 {
         for column in 0..8 {
-            let mesh = shared_mesh
-                .as_ref()
-                .map_or_else(
-                    || meshes.add(Cuboid::new(0.34, 0.22, 0.34)),
-                    Clone::clone,
-                );
+            let mesh = if let Some(shared_mesh) = &shared_mesh {
+                shared_mesh.clone()
+            } else {
+                meshes.add(Cuboid::new(0.34, 0.22, 0.34))
+            };
             let grid_position = Vec2::new(
                 1.0 + column as f32 * 2.0,
                 1.0 + row as f32 * 2.5,
@@ -916,10 +909,9 @@ fn test_terrain_height(world_x: f32, world_z: f32) -> f32 {
 fn sync_spatial_chunk_window(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
-    material: Res<SpatialTerrainMaterial>,
     mut window: ResMut<SpatialChunkWindow>,
     player: Query<&Transform, With<SpatialCharacter>>,
-    mut chunks: Query<(&mut SpatialTerrainChunk, &Mesh3d, &mut Transform)>,
+    mut chunks: Query<(&mut SpatialTerrainChunk, &Mesh3d, &mut Transform, &mut Name)>,
     collision_entities: Query<Entity, With<SpatialTerrainCollision>>,
 ) {
     let Ok(player_transform) = player.single() else {
@@ -954,7 +946,7 @@ fn sync_spatial_chunk_window(
     // The active window always owns nine mesh assets/entities. Reassign the
     // outgoing slots to missing coordinates instead of despawning entities
     // and allocating replacement meshes on every boundary crossing.
-    let current_coordinates: Vec<IVec2> = chunks.iter().map(|(chunk, _, _)| chunk.0).collect();
+    let current_coordinates: Vec<IVec2> = chunks.iter().map(|(chunk, _, _, _)| chunk.0).collect();
     let mut missing_coordinates = Vec::new();
     for chunk_z in center.y - TERRAIN_CHUNK_WINDOW_RADIUS
         ..=center.y + TERRAIN_CHUNK_WINDOW_RADIUS
@@ -970,7 +962,7 @@ fn sync_spatial_chunk_window(
     }
 
     let mut recycled = 0;
-    for (mut chunk, mesh, mut transform) in &mut chunks {
+    for (mut chunk, mesh, mut transform, mut name) in &mut chunks {
         if recycled >= missing_coordinates.len() {
             break;
         }
@@ -988,6 +980,7 @@ fn sync_spatial_chunk_window(
             *mesh_asset = build_test_heightfield(&geometry);
         }
         chunk.0 = coordinate;
+        name.set(format!("16 m terrain chunk ({}, {})", coordinate.x, coordinate.y));
         transform.translation = Vec3::new(
             coordinate.x as f32 * CHUNK_SIZE_METRES as f32,
             0.0,
@@ -1317,7 +1310,7 @@ fn update_spatial_terrain_diagnostics(
 
     let metrics = &window.metrics;
     let content = format!(
-        "Render chunks: {chunk_count}/9\nMesh: {mesh_vertices} vertices | {mesh_triangles} triangles\nRaw input estimate: mesh {:.1} KiB | collider {:.1} KiB\nInitial CPU build: meshes {:.2} ms | collider {:.2} ms\nWindow shifts: {} | last update {:.2} ms | max {:.2} ms\nLast shift: +{} / -{} chunks | mesh {:.2} ms | collider {:.2} ms\nCumulative window-update CPU: {:.2} ms\nGPU copies and engine/backend overhead excluded",
+        "Render chunks: {chunk_count}/9\nMesh: {mesh_vertices} vertices | {mesh_triangles} triangles\nRaw input estimate: mesh {:.1} KiB | collider {:.1} KiB\nInitial CPU build: meshes {:.2} ms | collider {:.2} ms\nWindow shifts: {} | last update {:.2} ms | max {:.2} ms\nLast shift: {} cached meshes reassigned | mesh {:.2} ms | collider {:.2} ms\nRepeated props: {benchmark_prop_count} entities | {unique_benchmark_meshes} unique mesh assets\nCumulative window-update CPU: {:.2} ms\nGPU copies and engine/backend overhead excluded",
         mesh_bytes as f64 / 1024.0,
         collider_bytes as f64 / 1024.0,
         metrics.initial_chunk_mesh_build_ms,
