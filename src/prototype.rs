@@ -943,7 +943,7 @@ fn sync_spatial_chunk_window(
     // The active window always owns nine mesh assets/entities. Reassign the
     // outgoing slots to missing coordinates instead of despawning entities
     // and allocating replacement meshes on every boundary crossing.
-    let current_coordinates: Vec<IVec2> = chunks.iter().map(|(chunk, _, _)| chunk.0).collect();
+    let current_coordinates: Vec<IVec2> = chunks.iter_mut().map(|(chunk, _, _)| chunk.0).collect();
     let mut missing_coordinates = Vec::new();
     for chunk_z in center.y - TERRAIN_CHUNK_WINDOW_RADIUS
         ..=center.y + TERRAIN_CHUNK_WINDOW_RADIUS
