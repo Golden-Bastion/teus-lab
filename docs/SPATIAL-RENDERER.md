@@ -40,7 +40,7 @@ This increment does not yet implement:
 - Camera zoom, rotation, or room-aware framing.
 - Predictive/asynchronous streaming beyond the bounded 3 × 3 window.
 - Local-origin rebasing; the prototype still uses floating-point world transforms and is not designed for unbounded travel.
-- Authored indoor/underground geometry, destructible structures, or water volumes.
+- Authored indoor/underground geometry or water volumes. Destructible environments are explicitly out of scope for TEUS.
 - Integration with TEUS runtime data or the production game renderer.
 - Total GPU memory including textures, shadow maps, swapchain and driver allocations; the shared diagnostics panel exposes only Bevy mesh-allocator slab measurements plus process/system CPU and RAM. GPU render timings are unavailable on backends without timestamp-query support. System-information values are sampled asynchronously and may be stale relative to the current frame.
 
