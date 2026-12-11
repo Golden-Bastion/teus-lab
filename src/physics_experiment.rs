@@ -30,8 +30,9 @@ use bevy::core_pipeline::tonemapping::Tonemapping;
 use crate::{
     diagnostics::PhysicsTelemetryText,
     lab::{ExperimentEntity, LabScreen, LabUiEntity},
-    scenarios::{ScenarioId, ScenarioRegistry, ScenarioTarget},
 };
+#[cfg(feature = "physics-rapier")]
+use crate::scenarios::{ScenarioId, ScenarioRegistry, ScenarioTarget};
 
 pub(crate) struct PhysicsExperimentPlugin;
 
