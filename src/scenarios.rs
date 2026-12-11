@@ -28,6 +28,7 @@ pub(crate) struct ScenarioDefinition {
 }
 
 impl ScenarioDefinition {
+    #[cfg(feature = "physics-rapier")]
     const fn new(
         target: ScenarioTarget,
         id: ScenarioId,
@@ -51,6 +52,7 @@ pub(crate) struct ScenarioRegistry {
 }
 
 impl ScenarioRegistry {
+    #[cfg(feature = "physics-rapier")]
     pub(crate) fn register(&mut self, definition: ScenarioDefinition) {
         if !self
             .definitions
@@ -107,6 +109,7 @@ impl ScenarioRegistry {
     }
 }
 
+#[cfg(feature = "physics-rapier")]
 pub(crate) fn register_spatial_scenarios(mut registry: ResMut<ScenarioRegistry>) {
     registry.register(ScenarioDefinition::new(
         ScenarioTarget::SpatialRenderer,
