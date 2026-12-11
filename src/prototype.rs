@@ -180,7 +180,6 @@ impl Plugin for SpatialRendererPlugin {
         app.insert_resource(DirectionalLightShadowMap {
             size: SHADOW_MAP_RESOLUTION,
         })
-        .add_systems(Startup, crate::scenarios::register_spatial_scenarios)
         .add_systems(OnEnter(LabScreen::SpatialRenderer), setup)
         .add_systems(
             Update,
@@ -188,7 +187,8 @@ impl Plugin for SpatialRendererPlugin {
         );
 
         #[cfg(feature = "physics-rapier")]
-        app.init_resource::<SpatialCharacterInput>()
+        app.add_systems(Startup, crate::scenarios::register_spatial_scenarios)
+            .init_resource::<SpatialCharacterInput>()
             .init_resource::<SpatialTerrainRuntimeMetrics>()
             .add_systems(
                 Update,
