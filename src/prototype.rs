@@ -332,7 +332,6 @@ fn setup(
 
     commands.spawn(spatial_camera_bundle(camera_target));
 
-
     // Keep one directional light and a bounded cascade budget. L toggles its
     // shadow maps for a direct comparison against the same scene without them.
     commands.spawn((
