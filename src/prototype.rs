@@ -973,7 +973,7 @@ fn sync_spatial_chunk_window(
         let coordinate = missing_coordinates[recycled];
         let mesh_started = Instant::now();
         let geometry = test_heightfield_geometry(coordinate, CHUNK_SIZE_METRES);
-        if let Some(mesh_asset) = meshes.get_mut(&mesh.0) {
+        if let Some(mesh_asset) = meshes.get_mut(mesh.0.id()) {
             *mesh_asset = build_test_heightfield(&geometry);
         }
         chunk.0 = coordinate;
