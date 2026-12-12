@@ -10,10 +10,11 @@
 - [x] Show shared platform and graphics-adapter diagnostics on the home screen and in experiments.
 - [x] Constrain the shared diagnostics overlay and retain mouse dragging plus desktop mouse-wheel scrolling.
 - [x] Replace Android touch hit testing with explicit window-logical panel bounds and track gestures by window and touch ID.
-- [ ] Verify the replacement Android touch-scroll path on-device; the owner confirmed the previous implementations did not work.
+- [x] Verify the replacement Android touch-scroll path on-device; the owner confirmed it works.
 - [ ] Verify desktop mouse-wheel scrolling.
 - [x] Constrain the physics random-body and telemetry panel and route its touch scrolling through the shared diagnostics input path.
-- [ ] Verify physics-panel scrolling on Android touch input and desktop mouse-wheel input.
+- [x] Verify physics-panel touch scrolling on Android; the owner confirmed it works.
+- [ ] Verify desktop mouse-wheel scrolling.
 - [x] Route experiment navigation and diagnostics through the active 3D scene camera.
 - [x] Use LUT-independent linear tonemapping for both 3D experiments.
 - [x] Add fixed-seed, capped random-body spawn/removal controls to the physics experiment.
@@ -32,7 +33,7 @@
 - [x] Maintain a rolling 3 × 3 render-chunk window with bounded terrain entity residency.
 - [x] Verify camera follow, chunk transitions, and bounded-window recycling on Android; the owner built and installed the change and confirmed it works.
 - [x] Verify grounding, obstacle collision, slopes, steps, and jumping through the physics course and spatial renderer; the owner confirmed the relevant behavior works.
-- [ ] Investigate the shadow-enabled Android GPU out-of-memory failure. The owner confirmed that spatial presentation is smooth and acceptable despite the approximately 12 FPS readout; do not treat that number as a current performance blocker or change rendering quality without a reproducible issue.
+- [ ] Investigate the shadow-enabled Android GPU out-of-memory failure. The owner now reports that shadows run without crashing in the physics course at approximately 5–7 FPS, while the spatial renderer still crashes out of memory. The approximately 12 FPS no-shadow spatial result remains acceptable and is not a performance blocker.
 - [x] Show the physics-course device/GPU and runtime physics telemetry layout in the spatial renderer.
 - [x] Report active terrain chunks, mesh geometry counts, and clearly scoped raw geometry-input payload estimates in the spatial diagnostics panel.
 - [x] Replace the fixed 60-frame FPS average with a one-second rolling window and report last-frame and 95th-percentile frame times.
@@ -62,9 +63,11 @@
 - [x] Add Bevy render-pass CPU timing and GPU timestamp diagnostics where supported; GPU timing remains unavailable on backends without timestamp-query support.
 - [x] Instrument initial terrain mesh/collider construction and later chunk-window rebuild CPU costs, including recycled mesh slots and maximum observed update time.
 - [x] Verify process/memory, render timing, scenario cycling, deterministic load, and terrain-rebuild diagnostics on Android; the owner confirmed the profilers and diagnostics are working.
-- [ ] Verify the replacement diagnostics-panel touch scrolling on Android and mouse-wheel scrolling on desktop.
-- [ ] Investigate the shadow-enabled Android GPU out-of-memory failure using comparable shadow-enabled and no-shadow runs. Mesh-allocator diagnostics do not report total GPU memory, and system memory readings are not GPU memory.
-- [ ] Use measurements from the shadow investigation to decide whether shadow resources need a targeted adjustment. Do not change rendering quality without a reproducible issue.
+- [x] Verify the replacement diagnostics-panel touch scrolling on Android; the owner confirmed it works.
+- [ ] Verify diagnostics-panel mouse-wheel scrolling on desktop.
+- [x] Use one shadow cascade in both the spatial renderer and physics course so their shadow-pass counts are comparable.
+- [x] Reduce the Android directional shadow-map resolution from 1024 × 1024 to 512 × 512, reducing shadow-map texel storage to one quarter of the previous size.
+- [ ] Verify the reduced Android shadow budget on-device. Record physics-course FPS and whether the spatial renderer still runs out of memory; mesh-allocator diagnostics do not report total GPU memory, and system memory readings are not GPU memory.
 
 ## Constraints
 
