@@ -3,7 +3,10 @@
 //! Build with `physics-rapier` to enable the course; the default build remains
 //! a renderer-only baseline.
 
-use bevy::{light::NotShadowCaster, prelude::*};
+use bevy::prelude::*;
+
+#[cfg(feature = "physics-rapier")]
+use bevy::light::NotShadowCaster;
 
 #[cfg(feature = "physics-rapier")]
 use bevy::{
