@@ -1,6 +1,6 @@
 [package]
 name = "teus-lab"
-version = "0.7.2"
+version = "0.7.3"
 edition = "2021"
 license = "Apache-2.0"
 authors = ["right-ward"]
@@ -45,3 +45,5 @@ physics-rapier = ["dep:bevy_rapier3d"]
 
 [profile.dev]
 opt-level = 1
+debug = "line-tables-only" # readable backtraces
+strip = "none"

@@ -21,7 +21,7 @@ The intended result is a genuinely three-dimensional world with a flexible three
 - The simulation/real-time ratio reports whether physics time advances at the same rate as wall-clock time. A value near 1× is compatible with low render FPS because Rapier may execute multiple fixed steps between rendered frames.
 - Terrain diagnostics report active render chunks, mesh vertex/triangle counts, approximate raw CPU geometry-input payload sizes for render meshes and the connected collider, and the number of retained mesh slots reassigned on the last window shift. They explicitly exclude engine/backend overhead and GPU allocations.
 - Two repeatable spatial workload scenarios spawn 48 static props with identical transforms and one shared material: one uses a single shared mesh asset, the other uses 48 independent but identical mesh assets. Diagnostics report prop entity count and unique mesh-asset count. This isolates asset sharing while keeping scene entity count and material count constant; it does not claim a specific GPU draw-call count or guarantee that the backend uses hardware instancing.
-- A directional light, bounded shadow cascade, nearest-neighbour image sampling, and a selectable no-shadow build remain in place.
+- A directional light, one bounded shadow cascade, nearest-neighbour image sampling, and a selectable no-shadow build remain in place. Android uses a 512 × 512 directional shadow map; desktop uses 2048 × 2048.
 - The shared spatial diagnostics panel includes informational render-configuration/workload readouts: physical output resolution/scale factor, camera MSAA, shadow enablement/map size, mesh-instance count, and referenced vertex-instance count. These are not interactive settings; mesh instances are not GPU draw calls, and the panel does not present frame intervals or scene estimates as CPU/GPU profiler timings.
 - With `physics-rapier`, the render chunks are paired with one connected 49 × 49 vertex / 48 × 48 m Rapier trimesh collider for the active window. The collider uses the same world-space height function and `FIX_INTERNAL_EDGES`, making render-chunk seams internal to one collider.
 - Rapier fixed colliders represent the terrain, a wall block, the table's smaller gameplay footprint, and the tree trunk.
@@ -46,7 +46,7 @@ This increment does not yet implement:
 
 ## Device observations
 
-On 9 December 2026, the owner reported that the shadow-enabled spatial renderer crashed on the target Android device with a GPU out-of-memory failure. The failing allocation has not been isolated. The `no-shadow-maps` build option remains available.
+On 9 December 2026, the owner reported that the shadow-enabled spatial renderer crashed on the target Android device with a GPU out-of-memory failure. On 12 December 2026, the owner reported that the shadow-enabled physics course runs without crashing but averages approximately 5–7 FPS, while the spatial renderer still crashes with an out-of-memory failure. The failing allocation has not been isolated. The `no-shadow-maps` build option remains available.
 
 On 10 December 2026, the owner reported that the spatial renderer averaged approximately 12 FPS on-device, while the reported simulated/real-time ratio remained at 1× without noticeable variation. The ratio means Rapier's simulated time was keeping pace with real time; it does not mean rendering was keeping up with the display refresh rate. No CPU/GPU profiler trace, allocation breakdown, or frame-time distribution was captured, so the low FPS is not attributed to a specific subsystem. The owner subsequently confirmed that spatial presentation is smooth and acceptable and asked to leave the approximately 12 FPS observation alone unless it becomes a real problem; it is not being treated as a performance target.
 
@@ -68,10 +68,16 @@ The terrain window now uses a fixed nine-slot mesh cache. Crossing a chunk bound
 
 The shared/unique prop scenarios compare mesh-handle reuse independently of entity count and material count. The owner's Android observation was approximately 7 MB of GPU buffer allocation for both the 32-entity shared-mesh scenario and the 70-entity unique-mesh scenario, with no meaningful visible performance difference beyond that reading. This is a device-specific observation; shared mesh handles are not demonstrated to reduce GPU buffer allocation or improve frame performance in this test.
 
-## Remaining verification and investigation
+## Shadow budget mitigation and remaining verification
 
-1. Verify diagnostics-panel scrolling on Android touch input and desktop mouse-wheel input.
-2. Investigate the shadow-enabled Android GPU out-of-memory failure using comparable shadow-enabled and no-shadow runs. Mesh-allocator diagnostics may narrow the search but cannot directly report total driver/GPU memory.
-3. Add predictive/asynchronous loading and local-origin rebasing only when the bounded window's behavior and resource costs justify them.
-4. Exercise the renderer with modular character layers and representative environment assets while measuring CPU/GPU/memory use on desktop and Android.
-5. Only after these contracts are proven, decide what can be adapted into TEUS. Do not copy Lab code into TEUS automatically.
+The spatial renderer and physics course now use the same one-cascade directional-light configuration. The Android directional shadow map has been reduced from 1024 × 1024 to 512 × 512, reducing its texel count to one quarter of the previous setting. This is a targeted memory-budget mitigation, not proof that the failing allocation was the shadow map itself. The physics course previously relied on Bevy's default cascade configuration, while the spatial renderer already used one cascade; the shared configuration also makes their shadow-pass counts comparable.
+
+The owner must verify the new APK on Android. Record whether the spatial renderer still runs out of memory and the physics-course FPS with shadows enabled. Mesh-allocator diagnostics do not include shadow maps, render targets, swapchain resources, or driver allocations, so they cannot establish total GPU memory usage.
+
+Android diagnostics-panel touch scrolling is verified working by the owner. Desktop mouse-wheel scrolling remains unverified.
+
+## Remaining work
+
+1. Add predictive/asynchronous loading and local-origin rebasing only when the bounded window's behavior and resource costs justify them.
+2. Exercise the renderer with modular character layers and representative environment assets while measuring CPU/GPU/memory use on desktop and Android.
+3. Only after these contracts are proven, decide what can be adapted into TEUS. Do not copy Lab code into TEUS automatically.
