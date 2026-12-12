@@ -27,9 +27,9 @@ use std::{collections::VecDeque, time::Instant};
 use bevy::core_pipeline::tonemapping::Tonemapping;
 
 #[cfg(feature = "physics-rapier")]
-use crate::scenarios::{ScenarioId, ScenarioRegistry, ScenarioTarget};
-#[cfg(feature = "physics-rapier")]
 use crate::prototype::shadow_cascade_config;
+#[cfg(feature = "physics-rapier")]
+use crate::scenarios::{ScenarioId, ScenarioRegistry, ScenarioTarget};
 #[cfg(feature = "physics-rapier")]
 use crate::{
     diagnostics::PhysicsTelemetryText,
