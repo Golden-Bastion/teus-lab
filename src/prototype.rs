@@ -55,7 +55,7 @@ const TERRAIN_CHUNK_WINDOW_RADIUS: i32 = 1;
 const TERRAIN_WINDOW_SIZE_METRES: usize =
     CHUNK_SIZE_METRES * (TERRAIN_CHUNK_WINDOW_RADIUS as usize * 2 + 1);
 #[cfg(target_os = "android")]
-const SHADOW_MAP_RESOLUTION: usize = 1_024;
+const SHADOW_MAP_RESOLUTION: usize = 512;
 #[cfg(not(target_os = "android"))]
 const SHADOW_MAP_RESOLUTION: usize = 2_048;
 const SHADOW_CASCADE_COUNT: usize = 1;
@@ -293,7 +293,7 @@ fn spatial_camera_bundle(camera_target: Vec3) -> impl Bundle {
     )
 }
 
-fn shadow_cascade_config() -> CascadeShadowConfig {
+pub(crate) fn shadow_cascade_config() -> CascadeShadowConfig {
     CascadeShadowConfigBuilder {
         num_cascades: SHADOW_CASCADE_COUNT,
         maximum_distance: SHADOW_MAX_DISTANCE,
