@@ -287,11 +287,8 @@ fn update_diagnostics_scroll(
                     continue;
                 };
 
-                position.0 = touch_scroll_position(
-                    position.0,
-                    distance,
-                    max_scroll_offset(computed),
-                );
+                position.0 =
+                    touch_scroll_position(position.0, distance, max_scroll_offset(computed));
                 touch_drag.last_position = touch.position;
             }
             TouchPhase::Ended | TouchPhase::Canceled
@@ -569,11 +566,7 @@ mod tests {
             Vec2::ZERO,
         );
         assert_eq!(
-            touch_scroll_position(
-                Vec2::new(0.0, 110.0),
-                Vec2::new(0.0, -50.0),
-                max_offset,
-            ),
+            touch_scroll_position(Vec2::new(0.0, 110.0), Vec2::new(0.0, -50.0), max_offset,),
             max_offset,
         );
     }
