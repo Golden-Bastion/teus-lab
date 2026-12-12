@@ -33,7 +33,7 @@
 - [x] Maintain a rolling 3 × 3 render-chunk window with bounded terrain entity residency.
 - [x] Verify camera follow, chunk transitions, and bounded-window recycling on Android; the owner built and installed the change and confirmed it works.
 - [x] Verify grounding, obstacle collision, slopes, steps, and jumping through the physics course and spatial renderer; the owner confirmed the relevant behavior works.
-- [ ] Investigate the shadow-enabled Android GPU out-of-memory failure. The owner now reports that shadows run without crashing in the physics course at approximately 5–7 FPS, while the spatial renderer still crashes out of memory. The approximately 12 FPS no-shadow spatial result remains acceptable and is not a performance blocker.
+- [ ] Verify the shadow-caster budget changes on Android and investigate any remaining shadow-enabled GPU out-of-memory failure. The owner reports that the previous build ran the physics course at approximately 5–7 FPS and the spatial renderer still crashed out of memory. The approximately 12 FPS no-shadow spatial result remains acceptable and is not a performance blocker.
 - [x] Show the physics-course device/GPU and runtime physics telemetry layout in the spatial renderer.
 - [x] Report active terrain chunks, mesh geometry counts, and clearly scoped raw geometry-input payload estimates in the spatial diagnostics panel.
 - [x] Replace the fixed 60-frame FPS average with a one-second rolling window and report last-frame and 95th-percentile frame times.
@@ -67,7 +67,8 @@
 - [ ] Verify diagnostics-panel mouse-wheel scrolling on desktop.
 - [x] Use one shadow cascade in both the spatial renderer and physics course so their shadow-pass counts are comparable.
 - [x] Reduce the Android directional shadow-map resolution from 1024 × 1024 to 512 × 512, reducing shadow-map texel storage to one quarter of the previous size.
-- [ ] Verify the reduced Android shadow budget on-device. Record physics-course FPS and whether the spatial renderer still runs out of memory; mesh-allocator diagnostics do not report total GPU memory, and system memory readings are not GPU memory.
+- [x] Exclude broad terrain surfaces, flat alpha-masked character/table cards, benchmark clutter, and the physics-course floor from shadow casting while preserving shadow reception.
+- [ ] Verify the reduced shadow-caster workload on-device. Record physics-course FPS and whether the spatial renderer still runs out of memory; mesh-allocator diagnostics do not report total GPU memory, and system memory readings are not GPU memory.
 
 ## Constraints
 
