@@ -3,7 +3,7 @@
 //! Build with `physics-rapier` to enable the course; the default build remains
 //! a renderer-only baseline.
 
-use bevy::prelude::*;
+use bevy::{light::NotShadowCaster, prelude::*};
 
 #[cfg(feature = "physics-rapier")]
 use bevy::{
@@ -544,6 +544,8 @@ fn setup_course(
         Name::new("Physics course floor"),
         Mesh3d(meshes.add(Cuboid::new(18.0, 0.16, 18.0))),
         MeshMaterial3d(floor_material),
+        // The flat course floor receives shadows but does not need to cast them.
+        NotShadowCaster,
         Transform::from_xyz(0.0, -0.08, 0.0),
     ));
 
