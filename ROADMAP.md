@@ -37,7 +37,7 @@
 - [x] Add render-configuration/workload readouts to the shared spatial diagnostics panel, reporting output resolution, camera MSAA, shadow-map configuration, mesh-instance count, and referenced vertex-instance count; explicitly distinguish these informational values from GPU draw calls or timings.
 
 - [x] Keep the rolling terrain-chunk mesh query disjoint from the player query, preventing Bevy's mutable/read-only `Transform` access conflict during spatial startup.
-- [ ] Publish CrashView 0.1.3 with bounded Android JNI local-reference frames, then let the Lab lockfile sync resolve the compatible crates.io patch release.
+- [x] Publish CrashView 0.1.3 with bounded Android JNI local-reference frames and resolve the published patch release in the Lab lockfile.
 
 ## Static resource reuse increment
 
