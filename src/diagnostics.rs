@@ -283,7 +283,7 @@ fn update_diagnostics_scroll(
             {
                 let distance = touch.position - touch_drag.last_position;
                 let Ok((mut position, computed, _)) = panels.single_mut() else {
-                    touch_drag = DiagnosticsTouchDrag::default();
+                    *touch_drag = DiagnosticsTouchDrag::default();
                     continue;
                 };
 
@@ -295,7 +295,7 @@ fn update_diagnostics_scroll(
                 if touch_drag.window == Some(touch.window)
                     && touch_drag.pointer_id == Some(touch.id) =>
             {
-                touch_drag = DiagnosticsTouchDrag::default();
+                *touch_drag = DiagnosticsTouchDrag::default();
             }
             _ => {}
         }
