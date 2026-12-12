@@ -76,13 +76,11 @@ fn drag_scroll_position(
     scroll_position_after_delta(start, distance * inverse_scale_factor, max_offset)
 }
 
-fn touch_scroll_position(
-    current: Vec2,
-    distance: Vec2,
-    inverse_scale_factor: f32,
-    max_offset: Vec2,
-) -> Vec2 {
-    scroll_position_after_delta(current, distance * inverse_scale_factor, max_offset)
+fn touch_scroll_position(current: Vec2, distance: Vec2, max_offset: Vec2) -> Vec2 {
+    // Bevy translates native touch positions to window-logical coordinates.
+    // ScrollPosition is also expressed in logical pixels, so do not apply the
+    // ComputedNode inverse scale factor a second time.
+    scroll_position_after_delta(current, distance, max_offset)
 }
 
 pub(crate) struct LabDiagnosticsPlugin;
@@ -292,7 +290,6 @@ fn update_diagnostics_scroll(
                 position.0 = touch_scroll_position(
                     position.0,
                     distance,
-                    computed.inverse_scale_factor,
                     max_scroll_offset(computed),
                 );
                 touch_drag.last_position = touch.position;
@@ -560,22 +557,21 @@ mod tests {
     }
 
     #[test]
-    fn touch_drag_scrolls_with_the_finger_and_respects_ui_scale() {
+    fn touch_drag_uses_window_logical_deltas_without_double_scaling() {
         let max_offset = Vec2::new(0.0, 120.0);
 
         assert_eq!(
-            touch_scroll_position(Vec2::new(0.0, 40.0), Vec2::new(0.0, -30.0), 1.0, max_offset,),
+            touch_scroll_position(Vec2::new(0.0, 40.0), Vec2::new(0.0, -30.0), max_offset),
             Vec2::new(0.0, 70.0),
         );
         assert_eq!(
-            touch_scroll_position(Vec2::new(0.0, 40.0), Vec2::new(0.0, 50.0), 0.5, max_offset,),
-            Vec2::new(0.0, 15.0),
+            touch_scroll_position(Vec2::new(0.0, 40.0), Vec2::new(0.0, 50.0), max_offset),
+            Vec2::ZERO,
         );
         assert_eq!(
             touch_scroll_position(
                 Vec2::new(0.0, 110.0),
                 Vec2::new(0.0, -50.0),
-                1.0,
                 max_offset,
             ),
             max_offset,
