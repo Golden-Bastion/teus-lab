@@ -8,9 +8,11 @@
 - [x] Register the spatial renderer and physics course as separate experiments.
 - [x] Keep the renderer-only baseline and optional Rapier course selection.
 - [x] Show shared platform and graphics-adapter diagnostics on the home screen and in experiments.
-- [x] Constrain the shared diagnostics overlay and implement direct touch-input dragging, mouse dragging, and desktop mouse-wheel scrolling.
-- [ ] Verify diagnostics scrolling on Android touch input and desktop mouse-wheel input.
-- [x] Constrain the physics random-body and telemetry panel and add direct touch dragging, mouse dragging, and mouse-wheel scrolling.
+- [x] Constrain the shared diagnostics overlay and retain mouse dragging plus desktop mouse-wheel scrolling.
+- [x] Replace Android touch hit testing with explicit window-logical panel bounds and track gestures by window and touch ID.
+- [ ] Verify the replacement Android touch-scroll path on-device; the owner confirmed the previous implementations did not work.
+- [ ] Verify desktop mouse-wheel scrolling.
+- [x] Constrain the physics random-body and telemetry panel and route its touch scrolling through the shared diagnostics input path.
 - [ ] Verify physics-panel scrolling on Android touch input and desktop mouse-wheel input.
 - [x] Route experiment navigation and diagnostics through the active 3D scene camera.
 - [x] Use LUT-independent linear tonemapping for both 3D experiments.
@@ -60,7 +62,7 @@
 - [x] Add Bevy render-pass CPU timing and GPU timestamp diagnostics where supported; GPU timing remains unavailable on backends without timestamp-query support.
 - [x] Instrument initial terrain mesh/collider construction and later chunk-window rebuild CPU costs, including recycled mesh slots and maximum observed update time.
 - [x] Verify process/memory, render timing, scenario cycling, deterministic load, and terrain-rebuild diagnostics on Android; the owner confirmed the profilers and diagnostics are working.
-- [ ] Verify diagnostics-panel scrolling on Android touch input and desktop mouse-wheel input.
+- [ ] Verify the replacement diagnostics-panel touch scrolling on Android and mouse-wheel scrolling on desktop.
 - [ ] Investigate the shadow-enabled Android GPU out-of-memory failure using comparable shadow-enabled and no-shadow runs. Mesh-allocator diagnostics do not report total GPU memory, and system memory readings are not GPU memory.
 - [ ] Use measurements from the shadow investigation to decide whether shadow resources need a targeted adjustment. Do not change rendering quality without a reproducible issue.
 

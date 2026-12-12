@@ -14,7 +14,6 @@ use bevy::{
         diagnostic::MeshAllocatorDiagnosticPlugin, renderer::RenderAdapterInfo, ExtractSchedule,
         MainWorld, RenderApp,
     },
-    ui::UiGlobalTransform,
 };
 
 use crate::lab::LabUiEntity;
@@ -39,14 +38,23 @@ struct DiagnosticsText;
 #[derive(Component)]
 pub(crate) struct PhysicsTelemetryText;
 
+#[derive(Clone, Copy)]
+enum DiagnosticsPanelAnchor {
+    Top,
+    Bottom,
+}
+
 #[derive(Component)]
-struct DiagnosticsScrollPanel;
+struct DiagnosticsScrollPanel {
+    anchor: DiagnosticsPanelAnchor,
+}
 
 #[derive(Component, Default)]
 struct DiagnosticsScrollStart(Vec2);
 
 #[derive(Default)]
 struct DiagnosticsTouchDrag {
+    window: Option<Entity>,
     pointer_id: Option<u64>,
     last_position: Vec2,
 }
@@ -68,13 +76,11 @@ fn drag_scroll_position(
     scroll_position_after_delta(start, distance * inverse_scale_factor, max_offset)
 }
 
-fn touch_scroll_position(
-    current: Vec2,
-    distance: Vec2,
-    inverse_scale_factor: f32,
-    max_offset: Vec2,
-) -> Vec2 {
-    scroll_position_after_delta(current, distance * inverse_scale_factor, max_offset)
+fn touch_scroll_position(current: Vec2, distance: Vec2, max_offset: Vec2) -> Vec2 {
+    // Bevy translates native touch positions to window-logical coordinates.
+    // ScrollPosition is also expressed in logical pixels, so do not apply the
+    // ComputedNode inverse scale factor a second time.
+    scroll_position_after_delta(current, distance, max_offset)
 }
 
 pub(crate) struct LabDiagnosticsPlugin;
@@ -143,7 +149,13 @@ pub(crate) fn spawn_panel(commands: &mut Commands, include_physics: bool) -> Ent
                 ..default()
             },
             ScrollPosition::default(),
-            DiagnosticsScrollPanel,
+            DiagnosticsScrollPanel {
+                anchor: if include_physics {
+                    DiagnosticsPanelAnchor::Top
+                } else {
+                    DiagnosticsPanelAnchor::Bottom
+                },
+            },
             DiagnosticsScrollStart::default(),
             BackgroundColor(Color::srgba(0.025, 0.03, 0.04, 0.88)),
             LabUiEntity,
@@ -210,45 +222,80 @@ pub(crate) fn spawn_panel(commands: &mut Commands, include_physics: bool) -> Ent
         .id()
 }
 
+fn touch_starts_inside_panel(
+    touch_position: Vec2,
+    window_size: Vec2,
+    computed: &ComputedNode,
+    panel: &DiagnosticsScrollPanel,
+) -> bool {
+    // TouchInput positions are window-logical coordinates. ComputedNode sizes
+    // are physical pixels, so convert the panel dimensions into the same space.
+    // The panel is a top-level node anchored 12 logical pixels from the right
+    // edge and either the top or bottom edge of the window.
+    const EDGE_INSET: f32 = 12.0;
+    let panel_size = computed.size * computed.inverse_scale_factor;
+    let panel_min = Vec2::new(
+        window_size.x - EDGE_INSET - panel_size.x,
+        match panel.anchor {
+            DiagnosticsPanelAnchor::Top => EDGE_INSET,
+            DiagnosticsPanelAnchor::Bottom => window_size.y - EDGE_INSET - panel_size.y,
+        },
+    );
+    let panel_max = panel_min + panel_size;
+
+    touch_position.cmpge(panel_min).all() && touch_position.cmple(panel_max).all()
+}
+
 fn update_diagnostics_scroll(
     mut mouse_wheel: MessageReader<MouseWheel>,
     mut touch_inputs: MessageReader<TouchInput>,
     hover_map: Res<HoverMap>,
+    windows: Query<&Window>,
     mut touch_drag: Local<DiagnosticsTouchDrag>,
-    mut panels: Query<
-        (&mut ScrollPosition, &ComputedNode, &UiGlobalTransform),
-        With<DiagnosticsScrollPanel>,
-    >,
+    mut panels: Query<(&mut ScrollPosition, &ComputedNode, &DiagnosticsScrollPanel)>,
 ) {
     for touch in touch_inputs.read() {
         match touch.phase {
-            TouchPhase::Started if touch_drag.pointer_id.is_none() => {
-                let Ok((_, computed, transform)) = panels.single() else {
+            TouchPhase::Started
+                if touch_drag.pointer_id.is_none() && touch_drag.window.is_none() =>
+            {
+                let Ok(window) = windows.get(touch.window) else {
+                    continue;
+                };
+                let Ok((_, computed, panel)) = panels.single() else {
                     continue;
                 };
 
-                if computed.contains_point(*transform, touch.position) {
+                if touch_starts_inside_panel(
+                    touch.position,
+                    window.resolution.size(),
+                    computed,
+                    panel,
+                ) {
+                    touch_drag.window = Some(touch.window);
                     touch_drag.pointer_id = Some(touch.id);
                     touch_drag.last_position = touch.position;
                 }
             }
-            TouchPhase::Moved if touch_drag.pointer_id == Some(touch.id) => {
+            TouchPhase::Moved
+                if touch_drag.window == Some(touch.window)
+                    && touch_drag.pointer_id == Some(touch.id) =>
+            {
                 let distance = touch.position - touch_drag.last_position;
                 let Ok((mut position, computed, _)) = panels.single_mut() else {
-                    touch_drag.pointer_id = None;
+                    *touch_drag = DiagnosticsTouchDrag::default();
                     continue;
                 };
 
-                position.0 = touch_scroll_position(
-                    position.0,
-                    distance,
-                    computed.inverse_scale_factor,
-                    max_scroll_offset(computed),
-                );
+                position.0 =
+                    touch_scroll_position(position.0, distance, max_scroll_offset(computed));
                 touch_drag.last_position = touch.position;
             }
-            TouchPhase::Ended | TouchPhase::Canceled if touch_drag.pointer_id == Some(touch.id) => {
-                touch_drag.pointer_id = None;
+            TouchPhase::Ended | TouchPhase::Canceled
+                if touch_drag.window == Some(touch.window)
+                    && touch_drag.pointer_id == Some(touch.id) =>
+            {
+                *touch_drag = DiagnosticsTouchDrag::default();
             }
             _ => {}
         }
@@ -507,24 +554,19 @@ mod tests {
     }
 
     #[test]
-    fn touch_drag_scrolls_with_the_finger_and_respects_ui_scale() {
+    fn touch_drag_uses_window_logical_deltas_without_double_scaling() {
         let max_offset = Vec2::new(0.0, 120.0);
 
         assert_eq!(
-            touch_scroll_position(Vec2::new(0.0, 40.0), Vec2::new(0.0, -30.0), 1.0, max_offset,),
+            touch_scroll_position(Vec2::new(0.0, 40.0), Vec2::new(0.0, -30.0), max_offset),
             Vec2::new(0.0, 70.0),
         );
         assert_eq!(
-            touch_scroll_position(Vec2::new(0.0, 40.0), Vec2::new(0.0, 50.0), 0.5, max_offset,),
-            Vec2::new(0.0, 15.0),
+            touch_scroll_position(Vec2::new(0.0, 40.0), Vec2::new(0.0, 50.0), max_offset),
+            Vec2::ZERO,
         );
         assert_eq!(
-            touch_scroll_position(
-                Vec2::new(0.0, 110.0),
-                Vec2::new(0.0, -50.0),
-                1.0,
-                max_offset,
-            ),
+            touch_scroll_position(Vec2::new(0.0, 110.0), Vec2::new(0.0, -50.0), max_offset,),
             max_offset,
         );
     }
