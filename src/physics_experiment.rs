@@ -29,6 +29,8 @@ use bevy::core_pipeline::tonemapping::Tonemapping;
 #[cfg(feature = "physics-rapier")]
 use crate::scenarios::{ScenarioId, ScenarioRegistry, ScenarioTarget};
 #[cfg(feature = "physics-rapier")]
+use crate::prototype::shadow_cascade_config;
+#[cfg(feature = "physics-rapier")]
 use crate::{
     diagnostics::PhysicsTelemetryText,
     lab::{ExperimentEntity, LabScreen, LabUiEntity},
@@ -515,6 +517,10 @@ fn setup_course(
             shadow_maps_enabled: !cfg!(feature = "no-shadow-maps"),
             ..default()
         },
+        // Match the spatial renderer's single-cascade budget. The Bevy
+        // default uses more cascades and adds unnecessary shadow-pass work
+        // for this compact, mostly fixed physics course.
+        shadow_cascade_config(),
         Transform::from_xyz(8.0, 14.0, 6.0).looking_at(Vec3::ZERO, Vec3::Y),
     ));
     let floor_material = materials.add(StandardMaterial {
