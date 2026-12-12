@@ -45,3 +45,5 @@ physics-rapier = ["dep:bevy_rapier3d"]
 
 [profile.dev]
 opt-level = 1
+debug = "line-tables-only" # readable backtraces
+strip = "none"
