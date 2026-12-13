@@ -406,7 +406,7 @@ fn setup(
         Collider::cuboid(0.5, 0.625, 0.5),
         Transform::from_translation(wall_ground + Vec3::Y * 0.625),
     ));
-    let mut wall_top_mesh = Plane3d::default().mesh().size(1.9, 1.4);
+    let mut wall_top_mesh = Plane3d::default().mesh().size(1.9, 1.4).build();
     crate::baked_lighting::bake_uniform_surface(&mut wall_top_mesh, Vec3::Y, 0.0);
     let wall_top_mesh = meshes.add(wall_top_mesh);
     commands.spawn((
@@ -487,7 +487,7 @@ fn setup(
         Collider::cuboid(0.11, 0.65, 0.11),
         Transform::from_translation(tree_ground + Vec3::Y * 0.65),
     ));
-    let mut trunk_mesh = Cuboid::new(0.22, 1.3, 0.22);
+    let mut trunk_mesh = Cuboid::new(0.22, 1.3, 0.22).mesh().build();
     crate::baked_lighting::bake_mesh_normals(&mut trunk_mesh, 0.06);
     let trunk_mesh = meshes.add(trunk_mesh);
     let trunk_material = materials.add(StandardMaterial {
@@ -502,7 +502,7 @@ fn setup(
         MeshMaterial3d(trunk_material),
         Transform::from_translation(tree_ground + Vec3::Y * 0.65),
     ));
-    let mut canopy_mesh = Sphere::new(0.88);
+    let mut canopy_mesh = Sphere::new(0.88).mesh().build();
     crate::baked_lighting::bake_mesh_normals(&mut canopy_mesh, 0.0);
     let canopy_mesh = meshes.add(canopy_mesh);
     let canopy_material = materials.add(StandardMaterial {
