@@ -11,6 +11,14 @@ on:
         options:
           - arm64-v8a
           - x86_64
+      renderer_backend:
+        description: Graphics backend (GLES is an opt-in diagnostic comparison)
+        required: true
+        default: vulkan
+        type: choice
+        options:
+          - vulkan
+          - gles
       no_shadow_maps:
         description: Build the experiment with directional-light shadow maps disabled
         required: false
@@ -30,7 +38,7 @@ permissions:
 
 jobs:
   build:
-    name: Android APK (${{ inputs.target }}, ${{ inputs.physics_backend }})
+    name: Android APK (${{ inputs.target }}, ${{ inputs.physics_backend }}, ${{ inputs.renderer_backend }})
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
@@ -74,7 +82,7 @@ jobs:
         with:
           toolchain: stable
           cache: true
-          cache-shared-key: android-v2-${{ inputs.target }}-${{ inputs.physics_backend }}-${{ inputs.no_shadow_maps && 'no-shadows' || 'shadows' }}
+          cache-shared-key: android-v3-${{ inputs.target }}-${{ inputs.physics_backend }}-${{ inputs.renderer_backend }}-${{ inputs.no_shadow_maps && 'no-shadows' || 'shadows' }}
           cache-save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Build Android native library
@@ -83,6 +91,7 @@ jobs:
           ANDROID_ABI: ${{ inputs.target }}
           NO_SHADOW_MAPS: ${{ inputs.no_shadow_maps }}
           PHYSICS_BACKEND: ${{ inputs.physics_backend }}
+          RENDERER_BACKEND: ${{ inputs.renderer_backend }}
         run: |
           set -euo pipefail
           export ANDROID_NDK_HOME="$ANDROID_SDK_ROOT/ndk/28.2.13676358"
@@ -111,6 +120,11 @@ jobs:
             none) ;;
             rapier) features+=(physics-rapier) ;;
             *) echo "Unsupported physics backend: $PHYSICS_BACKEND"; exit 1 ;;
+          esac
+          case "$RENDERER_BACKEND" in
+            vulkan) ;;
+            gles) features+=(android-gles) ;;
+            *) echo "Unsupported renderer backend: $RENDERER_BACKEND"; exit 1 ;;
           esac
           if (("${#features[@]}" > 0)); then
             feature_list=$(IFS=,; echo "${features[*]}")
@@ -150,6 +164,6 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v7.0.1
         with:
-          name: teus-lab-android-${{ inputs.target }}-${{ inputs.physics_backend }}${{ inputs.no_shadow_maps && '-no-shadows' || '' }}
+          name: teus-lab-android-${{ inputs.target }}-${{ inputs.physics_backend }}-${{ inputs.renderer_backend }}${{ inputs.no_shadow_maps && '-no-shadows' || '' }}
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
