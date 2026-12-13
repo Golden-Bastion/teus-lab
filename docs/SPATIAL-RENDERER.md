@@ -68,16 +68,8 @@ The terrain window now uses a fixed nine-slot mesh cache. Crossing a chunk bound
 
 The shared/unique prop scenarios compare mesh-handle reuse independently of entity count and material count. The owner's Android observation was approximately 7 MB of GPU buffer allocation for both the 32-entity shared-mesh scenario and the 70-entity unique-mesh scenario, with no meaningful visible performance difference beyond that reading. This is a device-specific observation; shared mesh handles are not demonstrated to reduce GPU buffer allocation or improve frame performance in this test.
 
-## Shadow budget mitigation and remaining verification
+## Hybrid ground shadows
 
-The spatial renderer and physics course use the same one-cascade directional-light configuration. Android uses a 512 × 512 directional shadow map. This increment additionally excludes broad terrain meshes, flat alpha-masked character/table cards, benchmark clutter, and the physics-course floor from shadow casting while preserving their ability to receive shadows. Solid obstacles, the tree, and moving physics bodies remain casters. This reduces unnecessary shadow-pass geometry, but the Android runtime result is still unknown: the previous spatial OOM was not conclusively attributed to a particular allocation.
+The spatial renderer's default path uses a shared procedural radial decal rather than directional shadow maps. One 32 × 32 radial-gradient texture, one ground-plane mesh, and one unlit blended material are reused by the animated actor, controllable player, and static contact decals under representative props. The player decal is anchored to the ground and expands as the player rises. This removes the spatial scene's directional shadow-map configuration and shadow-pass allocation. The physics course retains its independent shadow-map experiment so its previous measurements remain comparable.
 
-The owner must verify the new APK on Android. Record whether the spatial renderer still runs out of memory and the physics-course FPS with shadows enabled. Compare shadow-enabled and no-shadow runs on the same scenarios. Mesh-allocator diagnostics do not include shadow maps, render targets, swapchain resources, or driver allocations, so they cannot establish total GPU memory usage.
-
-Android diagnostics-panel touch scrolling is verified working by the owner. Desktop mouse-wheel scrolling remains unverified.
-
-## Remaining work
-
-1. Add predictive/asynchronous loading and local-origin rebasing only when the bounded window's behavior and resource costs justify them.
-2. Exercise the renderer with modular character layers and representative environment assets while measuring CPU/GPU/memory use on desktop and Android.
-3. Only after these contracts are proven, decide what can be adapted into TEUS. Do not copy Lab code into TEUS automatically.
+This implementation is a first low-cost representation, not a final baked-lighting or authored-silhouette pipeline. Runtime performance, memory behavior, and visual quality still require Android verification. See [the hybrid shadow architecture](SHADOW-ARCHITECTURE.md) for the renderer-independent contract and follow-up boundaries.
