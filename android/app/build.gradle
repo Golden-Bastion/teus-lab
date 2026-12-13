@@ -13,8 +13,8 @@ android {
         applicationId "com.rightward.teuslab"
         minSdk 31
         targetSdk 33
-        versionCode 16
-        versionName "0.7.4"
+        versionCode 17
+        versionName "0.7.5"
         ndk { abiFilters androidAbi }
     }
 
