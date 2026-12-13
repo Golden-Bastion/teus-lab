@@ -43,7 +43,7 @@ get_run_id () {
     prev=$(gh run list --workflow=android-build.yml --event=workflow_dispatch \
         --limit 1 --json databaseId --jq '.[0].databaseId')
     gh workflow run android-build.yml \
-        --field "no_shadow_maps=true" \
+        --field "no_shadow_maps=false" \
         --field "target=arm64-v8a" \
         --field "physics_backend=rapier" >/dev/null || return 1
     for i in {1..12}; do
@@ -105,4 +105,4 @@ printf "%s\n" "result: $R"
 [[ $NO_DOWNLOAD -eq 1 ]] && echo "skipping download" && exit 0
 
 termux-notification -c "Downloading..." -t "Job $JOBID"
-./rw_dl_artifact.sh
+./rw_dl_artifact.sh -d

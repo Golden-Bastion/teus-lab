@@ -6,7 +6,7 @@ DEFAULT=0
 
 OWNER="Golden-Bastion"
 REPO="teus-lab"
-ART_NAME="teus-lab-android-arm64-v8a-rapier-no-shadows"
+ART_NAME="teus-lab-android-arm64-v8a-rapier"
 
 if [[ "$DEFAULT" -eq 1 ]]; then
     gh run download -D ~/downloads -R "$OWNER/$REPO" --name "$ART_NAME" && termux-notification -c "Downloaded the artifact" -t "DL Artifact" && exit 0
