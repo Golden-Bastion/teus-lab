@@ -137,11 +137,7 @@ pub(crate) fn update_ground_shadows(
         };
         let expansion = 1.0 + elevation * 0.2;
 
-        transform.translation = Vec3::new(
-            anchor.x,
-            ground_y + SHADOW_PLANE_Y_OFFSET,
-            anchor.z,
-        );
+        transform.translation = Vec3::new(anchor.x, ground_y + SHADOW_PLANE_Y_OFFSET, anchor.z);
         transform.scale = Vec3::new(
             shadow.radius.x * expansion,
             1.0,

@@ -173,10 +173,7 @@ impl Plugin for SpatialRendererPlugin {
         app.add_systems(OnEnter(LabScreen::SpatialRenderer), setup)
             .add_systems(
                 Update,
-                (
-                    animate_actors,
-                    crate::ground_shadows::update_ground_shadows,
-                )
+                (animate_actors, crate::ground_shadows::update_ground_shadows)
                     .run_if(in_state(LabScreen::SpatialRenderer)),
             );
 
