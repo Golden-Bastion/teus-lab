@@ -8,32 +8,41 @@ This is a renderer architecture decision for the Lab only. It is not authorizati
 
 ## Shadow data contract
 
-World objects describe the shadow they need without depending on a particular rendering technique. A shadow description should carry:
+World objects describe the shadow they need without depending on a particular rendering technique. GroundShadowProfile carries:
 
-- a ground-space anchor, independent of the visible mesh or sprite bounds;
-- a footprint or silhouette reference;
-- an optional height/elevation above the ground;
-- opacity and softness;
-- a light-direction/offset hint where the selected representation can use it;
-- a representation hint (contact, blob, authored sprite, baked).
+- a footprint in world-space metres, independent of visible mesh/sprite bounds;
+- a ground offset for following entities whose visual origin is above the floor;
+- an X/Z light-offset hint for shifting the projected footprint;
+- an elevation-expansion coefficient for following shadows;
+- a representation hint: contact, blob, or authored silhouette.
 
-The rendering layer selects a supported representation. Gameplay, physics, and world simulation must not depend on shadow-map components or renderer-specific materials.
+The profile is renderer-neutral data. GroundShadow is the renderer-owned component that combines that profile with an optional target and ground-height anchor. Gameplay, physics, and world simulation must not depend on shadow-map components or renderer-specific materials.
+
+Opacity and edge softness belong to the shared material/texture profile, not to every shadow entity. Reuse one material for all decals that use the same source texture and opacity. The alpha channel of an authored texture defines its silhouette and edge falloff.
 
 ## Default representations
 
 ### Dynamic entities: procedural blob/contact shadows
 
-Use one small radial-gradient texture shared by all shadows and one shared ground-plane mesh/material. Shadows are ground-space decals, not child geometry that rises with the entity. Their X/Z position follows the entity while their Y remains anchored to the ground.
+Use one small radial-gradient texture shared by all blob/contact shadows and one shared ground-plane mesh/material. Shadows are ground-space decals, not child geometry that rises with the entity. Their X/Z position follows the entity while their Y remains anchored to the ground.
 
-Elevation can expand and soften the footprint and reduce apparent contact. The initial implementation may use a fixed-opacity radial texture if per-instance opacity would require material duplication; do not create one texture or material per entity.
+Elevation expands the footprint according to the profile's elevation_expansion. The default radial material has fixed opacity, avoiding per-entity material duplication.
 
 ### Static environment: reusable ground decals
 
-Use the same radial representation for initial static contact shadows beneath the spatial scene's tree, table, and wall. This is a low-cost placeholder and a test of the common data path, not the final art treatment.
+Use the same radial representation for small contact shadows beneath simple props. This remains a low-cost fallback and is appropriate when no authored silhouette is available.
 
-### Authored silhouettes and baked environment lighting
+### Authored silhouettes
 
-Support these as later content workflows. Large props such as trees and buildings can supply separate pre-rendered ground silhouettes. Static terrain/building lighting can be baked into textures or authored vertex colours. These are asset-pipeline additions, not reasons to retain runtime shadow-map passes.
+Large static props can supply a pre-rendered ground silhouette as a transparent PNG. The image alpha channel defines silhouette shape and softness; the material opacity controls overall strength. The renderer places it on the shared ground-plane mesh, using a profile for footprint and light offset.
+
+Create one material per distinct authored image/opacity combination, then share that handle among every instance using the same profile. Do not create a material, texture, or mesh per prop instance. Authored images belong under data/assets/shadows/; do not modify the copied, separately licensed assets under data/assets/spatial/.
+
+The Lab includes a small tree-canopy silhouette as a reference asset. It is an authored content example, not a baked lighting solution.
+
+### Baked environment lighting
+
+Static terrain/building lighting can be baked into terrain textures or authored vertex colours. This requires a separate content workflow that defines light direction, occlusion authoring, asset validation, and runtime blending. It is deliberately not simulated by the current decal implementation.
 
 ### Optional real-time shadows
 
@@ -42,6 +51,7 @@ Keep shadow maps as an explicitly selected high-end/diagnostic option only. The 
 ## Resource and performance constraints
 
 - Share the radial texture, mesh, and material across all blob/contact shadows.
+- Share authored materials by source image and opacity profile.
 - Avoid per-entity render targets, generated textures, and unique materials.
 - Keep shadow geometry simple and ground-aligned.
 - Keep shadow rendering independent of physics backend availability.
@@ -54,15 +64,17 @@ Keep shadow maps as an explicitly selected high-end/diagnostic option only. The 
 2. Add ground-anchored following shadows for the animated actor and controllable character; add static contact decals to representative props.
 3. Disable runtime directional shadow maps in the default spatial scene and remove shadow-map-only setup from the default path.
 4. Expose the active shadow representation in diagnostics and update the spatial-renderer documentation.
-5. Keep authored silhouette sprites, baked environment lighting, and opt-in real-time shadow maps as separately scoped follow-ups.
+5. Introduce renderer-independent shadow profiles and a shared authored-silhouette material path.
+6. Keep baked environment lighting and opt-in real-time shadow maps as separately scoped follow-ups.
 
 ## Acceptance criteria
 
 - The default spatial renderer does not configure or allocate a directional shadow map.
 - The player shadow remains on the ground while the character moves and jumps.
 - Moving actor shadows follow their ground-space anchors.
-- Multiple shadows share one texture, one mesh, and one material.
+- Multiple blob/contact shadows share one texture, one mesh, and one material.
+- Authored silhouettes reuse the shared ground-plane mesh and share materials by authored image/profile.
 - Static prop contact shadows are visible without shadow-map rendering.
 - Exiting/restarting the experiment cleans up shadow entities with the rest of the scene.
 - The same default behavior is available in renderer-only and Rapier builds.
-- Runtime FPS, GPU memory, and visual quality remain unverified until the owner tests the Android build.
+- Runtime FPS, GPU memory, and visual quality are not claimed without device measurements.
