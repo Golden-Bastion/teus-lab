@@ -1,4 +1,5 @@
 mod diagnostics;
+mod ground_shadows;
 mod lab;
 mod physics_experiment;
 mod prototype;

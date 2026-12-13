@@ -49,6 +49,10 @@
 - [x] Report recycled terrain mesh slots, benchmark prop count, and unique benchmark mesh-asset count in spatial diagnostics.
 - [x] Compare terrain-window recycling and shared/unique-mesh workloads on the owner's Android device. The owner reports approximately 7 MB of GPU buffer allocation for the 32-entity shared-mesh scenario and 7 MB for the 70-entity unique-mesh scenario, with no meaningful visible performance difference beyond the buffer figure. These observations do not establish a general performance advantage for either arrangement.
 
+## Hybrid ground-shadow architecture
+
+- [x] Replace the default spatial shadow-map path with shared procedural ground decals using one generated radial texture, plane mesh, and material; moving actor/player decals follow ground-space anchors and static tree/table/wall contact decals reuse the same assets. Android performance and visual quality remain unverified.
+
 ## Next
 
 - [x] Add process/system CPU and memory diagnostics, system hardware details, GPU mesh-allocator slab/allocations metrics, and Bevy render-pass CPU/GPU timing where the active backend supports timestamp queries; explicitly label unsupported timings and partial GPU-memory coverage.

@@ -30,7 +30,8 @@ use std::{collections::VecDeque, time::Instant};
 use bevy::core_pipeline::tonemapping::Tonemapping;
 
 #[cfg(feature = "physics-rapier")]
-use crate::prototype::shadow_cascade_config;
+use bevy::light::{CascadeShadowConfig, CascadeShadowConfigBuilder};
+
 #[cfg(feature = "physics-rapier")]
 use crate::scenarios::{ScenarioId, ScenarioRegistry, ScenarioTarget};
 #[cfg(feature = "physics-rapier")]
@@ -38,6 +39,21 @@ use crate::{
     diagnostics::PhysicsTelemetryText,
     lab::{ExperimentEntity, LabScreen, LabUiEntity},
 };
+
+#[cfg(feature = "physics-rapier")]
+const PHYSICS_SHADOW_CASCADE_COUNT: usize = 1;
+#[cfg(feature = "physics-rapier")]
+const PHYSICS_SHADOW_MAX_DISTANCE: f32 = 36.0;
+
+#[cfg(feature = "physics-rapier")]
+fn physics_shadow_cascade_config() -> CascadeShadowConfig {
+    CascadeShadowConfigBuilder {
+        num_cascades: PHYSICS_SHADOW_CASCADE_COUNT,
+        maximum_distance: PHYSICS_SHADOW_MAX_DISTANCE,
+        ..default()
+    }
+    .build()
+}
 
 pub(crate) struct PhysicsExperimentPlugin;
 
@@ -523,7 +539,7 @@ fn setup_course(
         // Match the spatial renderer's single-cascade budget. The Bevy
         // default uses more cascades and adds unnecessary shadow-pass work
         // for this compact, mostly fixed physics course.
-        shadow_cascade_config(),
+        physics_shadow_cascade_config(),
         Transform::from_xyz(8.0, 14.0, 6.0).looking_at(Vec3::ZERO, Vec3::Y),
     ));
     let floor_material = materials.add(StandardMaterial {

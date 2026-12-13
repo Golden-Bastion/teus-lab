@@ -13,9 +13,7 @@ use std::time::Instant;
 use bevy::asset::RenderAssetUsages;
 use bevy::core_pipeline::tonemapping::Tonemapping;
 use bevy::image::{CompressedImageFormats, ImageSampler, ImageType};
-use bevy::light::{
-    CascadeShadowConfig, CascadeShadowConfigBuilder, DirectionalLightShadowMap, NotShadowCaster,
-};
+use bevy::light::NotShadowCaster;
 use bevy::mesh::{Indices, PrimitiveTopology};
 use bevy::prelude::*;
 
@@ -56,12 +54,6 @@ const TERRAIN_CHUNK_WINDOW_RADIUS: i32 = 1;
 #[cfg(feature = "physics-rapier")]
 const TERRAIN_WINDOW_SIZE_METRES: usize =
     CHUNK_SIZE_METRES * (TERRAIN_CHUNK_WINDOW_RADIUS as usize * 2 + 1);
-#[cfg(target_os = "android")]
-const SHADOW_MAP_RESOLUTION: usize = 512;
-#[cfg(not(target_os = "android"))]
-const SHADOW_MAP_RESOLUTION: usize = 2_048;
-const SHADOW_CASCADE_COUNT: usize = 1;
-const SHADOW_MAX_DISTANCE: f32 = 36.0;
 #[cfg(feature = "physics-rapier")]
 const SPATIAL_CHARACTER_RADIUS: f32 = 0.28;
 #[cfg(feature = "physics-rapier")]
@@ -174,21 +166,16 @@ struct SpatialTerrainDiagnosticsText;
 #[derive(Component)]
 pub(crate) struct SpatialRenderConfigurationText;
 
-#[derive(Component)]
-struct ShadowToggleLight;
-
 pub(crate) struct SpatialRendererPlugin;
 
 impl Plugin for SpatialRendererPlugin {
     fn build(&self, app: &mut App) {
-        app.insert_resource(DirectionalLightShadowMap {
-            size: SHADOW_MAP_RESOLUTION,
-        })
-        .add_systems(OnEnter(LabScreen::SpatialRenderer), setup)
-        .add_systems(
-            Update,
-            (animate_actors, toggle_shadow_maps).run_if(in_state(LabScreen::SpatialRenderer)),
-        );
+        app.add_systems(OnEnter(LabScreen::SpatialRenderer), setup)
+            .add_systems(
+                Update,
+                (animate_actors, crate::ground_shadows::update_ground_shadows)
+                    .run_if(in_state(LabScreen::SpatialRenderer)),
+            );
 
         #[cfg(feature = "physics-rapier")]
         app.add_systems(Startup, crate::scenarios::register_spatial_scenarios)
@@ -295,15 +282,6 @@ fn spatial_camera_bundle(camera_target: Vec3) -> impl Bundle {
     )
 }
 
-pub(crate) fn shadow_cascade_config() -> CascadeShadowConfig {
-    CascadeShadowConfigBuilder {
-        num_cascades: SHADOW_CASCADE_COUNT,
-        maximum_distance: SHADOW_MAX_DISTANCE,
-        ..default()
-    }
-    .build()
-}
-
 fn setup(
     mut commands: Commands,
     mut images: ResMut<Assets<Image>>,
@@ -333,20 +311,20 @@ fn setup(
     #[cfg(not(feature = "physics-rapier"))]
     let camera_target = Vec3::ZERO;
     let sprite_rotation = Quat::from_rotation_y(PI * 0.25);
+    let ground_shadow_assets =
+        crate::ground_shadows::create_assets(&mut images, &mut meshes, &mut materials);
 
     commands.spawn(spatial_camera_bundle(camera_target));
 
-    // Keep one directional light and a bounded cascade budget. L toggles its
-    // shadow maps for a direct comparison against the same scene without them.
+    // The default spatial scene uses ground-space decals, not a directional
+    // shadow-map pass. Keep direct lighting simple and inexpensive.
     commands.spawn((
         ExperimentEntity,
         DirectionalLight {
             illuminance: 8_000.0,
-            shadow_maps_enabled: !cfg!(feature = "no-shadow-maps"),
+            shadow_maps_enabled: false,
             ..default()
         },
-        shadow_cascade_config(),
-        ShadowToggleLight,
         Transform::from_xyz(8.0, 14.0, 6.0).looking_at(Vec3::ZERO, Vec3::Y),
     ));
 
@@ -406,6 +384,12 @@ fn setup(
     // pieces. The depth buffer, not hand-authored sprite Z values, resolves
     // which piece appears in front of an actor.
     let wall_ground = terrain_world_position(Vec2::new(10.5, 9.5));
+    crate::ground_shadows::spawn_static(
+        &mut commands,
+        &ground_shadow_assets,
+        wall_ground,
+        Vec2::new(0.95, 0.65),
+    );
     #[cfg(feature = "physics-rapier")]
     commands.spawn((
         ExperimentEntity,
@@ -440,6 +424,12 @@ fn setup(
     // footprint. Actors move through its ground position from both sides.
     let table_mesh = meshes.add(vertical_quad(Vec2::new(2.2, 1.45), full_texture_uvs()));
     let table_ground = terrain_world_position(Vec2::new(5.4, 6.0));
+    crate::ground_shadows::spawn_static(
+        &mut commands,
+        &ground_shadow_assets,
+        table_ground,
+        Vec2::new(0.95, 0.58),
+    );
     commands.spawn((
         ExperimentEntity,
         Mesh3d(table_mesh),
@@ -463,6 +453,12 @@ fn setup(
     // A simple canopy/trunk proxy exercises actual 3D geometry and shadows
     // alongside the existing sprite assets; it is not a production game asset.
     let tree_ground = terrain_world_position(Vec2::new(12.5, 4.0));
+    crate::ground_shadows::spawn_static(
+        &mut commands,
+        &ground_shadow_assets,
+        tree_ground,
+        Vec2::new(0.78, 0.68),
+    );
     #[cfg(feature = "physics-rapier")]
     commands.spawn((
         ExperimentEntity,
@@ -509,22 +505,31 @@ fn setup(
     }
 
     let atlas_frames = build_walk_frames(&mut meshes, Vec2::new(0.82, 1.22));
-    commands.spawn((
-        ExperimentEntity,
-        Mesh3d(atlas_frames.east[0].clone()),
-        MeshMaterial3d(player_material.clone()),
-        // Flat, alpha-masked character cards add little useful shadow detail.
-        NotShadowCaster,
-        AnimatedActor {
-            east_frames: atlas_frames.east.clone(),
-            west_frames: atlas_frames.west.clone(),
-            start: Vec2::new(15.0, 1.0),
-            end: Vec2::new(1.0, 15.0),
-            phase: 0.37,
-        },
-        Transform::from_translation(terrain_world_position(Vec2::new(15.0, 1.0)))
-            .with_rotation(sprite_rotation),
-    ));
+    let animated_actor = commands
+        .spawn((
+            ExperimentEntity,
+            Mesh3d(atlas_frames.east[0].clone()),
+            MeshMaterial3d(player_material.clone()),
+            NotShadowCaster,
+            AnimatedActor {
+                east_frames: atlas_frames.east.clone(),
+                west_frames: atlas_frames.west.clone(),
+                start: Vec2::new(15.0, 1.0),
+                end: Vec2::new(1.0, 15.0),
+                phase: 0.37,
+            },
+            Transform::from_translation(terrain_world_position(Vec2::new(15.0, 1.0)))
+                .with_rotation(sprite_rotation),
+        ))
+        .id();
+    crate::ground_shadows::spawn_following(
+        &mut commands,
+        &ground_shadow_assets,
+        animated_actor,
+        None,
+        0.0,
+        Vec2::new(0.38, 0.24),
+    );
     #[cfg(feature = "physics-rapier")]
     spawn_spatial_character(
         &mut commands,
@@ -533,6 +538,7 @@ fn setup(
         player_material,
         initial_player_position,
         sprite_rotation,
+        &ground_shadow_assets,
     );
 
     info!(
@@ -1062,6 +1068,7 @@ fn spawn_spatial_character(
     material: Handle<StandardMaterial>,
     ground_position: Vec3,
     sprite_rotation: Quat,
+    shadow_assets: &crate::ground_shadows::GroundShadowAssets,
 ) {
     let character = commands
         .spawn((
@@ -1095,6 +1102,15 @@ fn spawn_spatial_character(
             ),
         ))
         .id();
+
+    crate::ground_shadows::spawn_following(
+        commands,
+        shadow_assets,
+        character,
+        Some(ground_position.y),
+        SPATIAL_CHARACTER_HALF_HEIGHT + 0.01,
+        Vec2::new(0.36, 0.25),
+    );
 
     commands.entity(character).with_children(|parent| {
         parent.spawn((
@@ -1471,22 +1487,6 @@ fn update_spatial_character_status(
     }
 }
 
-fn toggle_shadow_maps(
-    keys: Res<ButtonInput<KeyCode>>,
-    mut lights: Query<&mut DirectionalLight, With<ShadowToggleLight>>,
-) {
-    if cfg!(feature = "no-shadow-maps") || !keys.just_pressed(KeyCode::KeyL) {
-        return;
-    }
-    for mut light in &mut lights {
-        light.shadow_maps_enabled = !light.shadow_maps_enabled;
-        info!(
-            "Directional-light shadow maps: {}",
-            light.shadow_maps_enabled
-        );
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1501,18 +1501,6 @@ mod tests {
             world.get::<Tonemapping>(camera),
             Some(Tonemapping::Linear)
         ));
-    }
-
-    #[test]
-    fn shadow_configuration_uses_one_bounded_cascade() {
-        assert!(SHADOW_MAP_RESOLUTION.is_power_of_two());
-        #[cfg(target_os = "android")]
-        assert_eq!(SHADOW_MAP_RESOLUTION, 1_024);
-        #[cfg(not(target_os = "android"))]
-        assert_eq!(SHADOW_MAP_RESOLUTION, 2_048);
-
-        let config = shadow_cascade_config();
-        assert_eq!(config.bounds, vec![SHADOW_MAX_DISTANCE]);
     }
 
     #[test]
