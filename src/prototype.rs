@@ -314,6 +314,9 @@ fn setup(
     let ground_shadow_assets =
         crate::ground_shadows::create_assets(&mut images, &mut meshes, &mut materials);
     let tree_shadow_image = load_spatial_image(&mut images, "shadows/tree-canopy.png");
+    if let Some(image) = images.get_mut(&tree_shadow_image) {
+        image.sampler = ImageSampler::linear();
+    }
     let tree_shadow_material =
         crate::ground_shadows::create_authored_material(&mut materials, tree_shadow_image, 0.68);
 
