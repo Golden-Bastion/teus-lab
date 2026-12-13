@@ -51,7 +51,7 @@
 
 ## Hybrid ground-shadow architecture
 
-- [ ] Replace the default spatial shadow-map path with shared procedural ground shadows; see [the shadow architecture decision](docs/SHADOW-ARCHITECTURE.md). This is planned, not yet implemented or device-verified.
+- [x] Replace the default spatial shadow-map path with shared procedural ground decals using one generated radial texture, plane mesh, and material; moving actor/player decals follow ground-space anchors and static tree/table/wall contact decals reuse the same assets. Android performance and visual quality remain unverified.
 
 ## Next
 
