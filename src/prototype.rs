@@ -340,9 +340,9 @@ fn setup(
     let table_image = load_spatial_image(&mut images, "spatial/prop_table.png");
     let player_sheet = load_spatial_image(&mut images, "spatial/player_oathbound_animated.png");
 
-    let wall_top_material = materials.add(masked_material(wall_top_image));
-    let wall_left_material = materials.add(masked_material(wall_left_image));
-    let wall_right_material = materials.add(masked_material(wall_right_image));
+    let wall_top_material = materials.add(baked_masked_material(wall_top_image));
+    let wall_left_material = materials.add(baked_masked_material(wall_left_image));
+    let wall_right_material = materials.add(baked_masked_material(wall_right_image));
     let table_material = materials.add(masked_material(table_image));
     let player_material = materials.add(masked_material(player_sheet));
 
@@ -353,6 +353,8 @@ fn setup(
         base_color: Color::srgb(0.37, 0.35, 0.27),
         perceptual_roughness: 1.0,
         metallic: 0.0,
+        // Terrain vertex colours contain the precomputed static illumination.
+        unlit: true,
         ..default()
     });
     #[cfg(feature = "physics-rapier")]
@@ -404,23 +406,31 @@ fn setup(
         Collider::cuboid(0.5, 0.625, 0.5),
         Transform::from_translation(wall_ground + Vec3::Y * 0.625),
     ));
-    let wall_top_mesh = meshes.add(Plane3d::default().mesh().size(1.9, 1.4));
+    let mut wall_top_mesh = Plane3d::default().mesh().size(1.9, 1.4);
+    crate::baked_lighting::bake_uniform_surface(&mut wall_top_mesh, Vec3::Y, 0.0);
+    let wall_top_mesh = meshes.add(wall_top_mesh);
     commands.spawn((
         ExperimentEntity,
         Mesh3d(wall_top_mesh),
         MeshMaterial3d(wall_top_material),
         Transform::from_translation(wall_ground + Vec3::Y * 1.25),
     ));
-    let wall_face_mesh = meshes.add(vertical_quad(Vec2::new(1.0, 1.25), full_texture_uvs()));
+    // Differently oriented faces need separate baked vertex colours.
+    let mut wall_left_mesh = vertical_quad(Vec2::new(1.0, 1.25), full_texture_uvs());
+    crate::baked_lighting::bake_uniform_surface(&mut wall_left_mesh, Vec3::Z, 0.08);
+    let wall_left_mesh = meshes.add(wall_left_mesh);
     commands.spawn((
         ExperimentEntity,
-        Mesh3d(wall_face_mesh.clone()),
+        Mesh3d(wall_left_mesh),
         MeshMaterial3d(wall_left_material),
         Transform::from_translation(wall_ground + Vec3::new(0.0, 0.0, 0.42)),
     ));
+    let mut wall_right_mesh = vertical_quad(Vec2::new(1.0, 1.25), full_texture_uvs());
+    crate::baked_lighting::bake_uniform_surface(&mut wall_right_mesh, Vec3::X, 0.08);
+    let wall_right_mesh = meshes.add(wall_right_mesh);
     commands.spawn((
         ExperimentEntity,
-        Mesh3d(wall_face_mesh),
+        Mesh3d(wall_right_mesh),
         MeshMaterial3d(wall_right_material),
         Transform::from_translation(wall_ground + Vec3::new(0.42, 0.0, 0.0))
             .with_rotation(Quat::from_rotation_y(PI * 0.5)),
@@ -477,10 +487,13 @@ fn setup(
         Collider::cuboid(0.11, 0.65, 0.11),
         Transform::from_translation(tree_ground + Vec3::Y * 0.65),
     ));
-    let trunk_mesh = meshes.add(Cuboid::new(0.22, 1.3, 0.22));
+    let mut trunk_mesh = Cuboid::new(0.22, 1.3, 0.22);
+    crate::baked_lighting::bake_mesh_normals(&mut trunk_mesh, 0.06);
+    let trunk_mesh = meshes.add(trunk_mesh);
     let trunk_material = materials.add(StandardMaterial {
         base_color: Color::srgb(0.23, 0.13, 0.08),
         perceptual_roughness: 1.0,
+        unlit: true,
         ..default()
     });
     commands.spawn((
@@ -489,10 +502,13 @@ fn setup(
         MeshMaterial3d(trunk_material),
         Transform::from_translation(tree_ground + Vec3::Y * 0.65),
     ));
-    let canopy_mesh = meshes.add(Sphere::new(0.88));
+    let mut canopy_mesh = Sphere::new(0.88);
+    crate::baked_lighting::bake_mesh_normals(&mut canopy_mesh, 0.0);
+    let canopy_mesh = meshes.add(canopy_mesh);
     let canopy_material = materials.add(StandardMaterial {
         base_color: Color::srgb(0.12, 0.22, 0.13),
         perceptual_roughness: 1.0,
+        unlit: true,
         ..default()
     });
     commands.spawn((
@@ -683,6 +699,13 @@ fn masked_material(texture: Handle<Image>) -> StandardMaterial {
     }
 }
 
+fn baked_masked_material(texture: Handle<Image>) -> StandardMaterial {
+    StandardMaterial {
+        unlit: true,
+        ..masked_material(texture)
+    }
+}
+
 fn build_walk_frames(meshes: &mut Assets<Mesh>, size: Vec2) -> DirectionalWalkFrames {
     let east = (0..ATLAS_COLUMNS)
         .map(|column| {
@@ -800,6 +823,7 @@ fn spawn_terrain_chunk(
 struct TestHeightfieldGeometry {
     vertices: Vec<Vec3>,
     normals: Vec<Vec3>,
+    colors: Vec<[f32; 4]>,
     uvs: Vec<[f32; 2]>,
     triangles: Vec<[u32; 3]>,
 }
@@ -813,6 +837,7 @@ fn test_heightfield_geometry(
     let vertex_count = sample_count * sample_count;
     let mut vertices = Vec::with_capacity(vertex_count);
     let mut normals = Vec::with_capacity(vertex_count);
+    let mut colors = Vec::with_capacity(vertex_count);
     let mut uvs = Vec::with_capacity(vertex_count);
 
     for z in 0..sample_count {
@@ -830,8 +855,10 @@ fn test_heightfield_geometry(
                 - test_terrain_height(world_x, world_z - 0.25);
             let normal = Vec3::new(-slope_x, 0.5, -slope_z).normalize();
 
+            let occlusion = terrain_vertex_occlusion(world_x, world_z, height);
             vertices.push(Vec3::new(local_x, height, local_z));
             normals.push(normal);
+            colors.push(crate::baked_lighting::vertex_color(normal, occlusion));
             uvs.push([sample_x / size_metres as f32, sample_z / size_metres as f32]);
         }
     }
@@ -853,6 +880,7 @@ fn test_heightfield_geometry(
     TestHeightfieldGeometry {
         vertices,
         normals,
+        colors,
         uvs,
         triangles,
     }
@@ -913,11 +941,27 @@ fn build_test_heightfield(geometry: &TestHeightfieldGeometry) -> Mesh {
             .map(|normal| normal.to_array())
             .collect::<Vec<_>>(),
     );
+    mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, geometry.colors.clone());
     mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, geometry.uvs.clone());
     mesh.insert_indices(Indices::U32(
         geometry.triangles.iter().flatten().copied().collect(),
     ));
     mesh
+}
+
+fn terrain_vertex_occlusion(world_x: f32, world_z: f32, height: f32) -> f32 {
+    // Deterministic eight-sample horizon estimate; nearby higher terrain
+    // darkens shallow depressions without a screen-space pass.
+    let offsets = [
+        Vec2::new(1.0, 0.0), Vec2::new(-1.0, 0.0),
+        Vec2::new(0.0, 1.0), Vec2::new(0.0, -1.0),
+        Vec2::new(0.707, 0.707), Vec2::new(-0.707, 0.707),
+        Vec2::new(0.707, -0.707), Vec2::new(-0.707, -0.707),
+    ];
+    let raised_neighbourhood = offsets.iter()
+        .map(|offset| (test_terrain_height(world_x + offset.x, world_z + offset.y) - height).max(0.0))
+        .sum::<f32>() / offsets.len() as f32;
+    (raised_neighbourhood * 1.4).clamp(0.0, 0.32)
 }
 
 fn test_terrain_height(world_x: f32, world_z: f32) -> f32 {
