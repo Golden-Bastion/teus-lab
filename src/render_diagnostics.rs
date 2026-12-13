@@ -3,12 +3,7 @@
 //! These are observable scene/configuration values, not GPU profiler counters.
 //! In particular, mesh instances are not equivalent to GPU draw calls.
 
-use bevy::{
-    ecs::system::SystemParam,
-    light::{CascadeShadowConfig, DirectionalLightShadowMap},
-    prelude::*,
-    window::PrimaryWindow,
-};
+use bevy::{ecs::system::SystemParam, prelude::*, window::PrimaryWindow};
 
 use crate::{lab::LabScreen, prototype::SpatialRenderConfigurationText};
 
@@ -27,10 +22,8 @@ impl Plugin for SpatialRenderDiagnosticsPlugin {
 struct RenderDiagnosticsParams<'w, 's> {
     windows: Query<'w, 's, &'static Window, With<PrimaryWindow>>,
     cameras: Query<'w, 's, &'static Msaa, With<Camera3d>>,
-    lights: Query<'w, 's, (&'static DirectionalLight, &'static CascadeShadowConfig)>,
     mesh_instances: Query<'w, 's, &'static Mesh3d>,
     meshes: Res<'w, Assets<Mesh>>,
-    shadow_map: Option<Res<'w, DirectionalLightShadowMap>>,
     labels: Query<'w, 's, &'static mut Text, With<SpatialRenderConfigurationText>>,
 }
 
@@ -64,23 +57,7 @@ fn update_panel(
         .map(|value| format!("{value:?}"))
         .unwrap_or_else(|_| "Unavailable".to_string());
 
-    let shadow_enabled = diagnostics
-        .lights
-        .iter()
-        .filter(|(light, _)| light.shadow_maps_enabled)
-        .count();
-    let shadow_lights = diagnostics.lights.iter().count();
-    let shadow_cascades = diagnostics
-        .lights
-        .iter()
-        .find(|(light, _)| light.shadow_maps_enabled)
-        .map(|(_, config)| config.bounds.len())
-        .unwrap_or_default();
-    let shadow_resolution = diagnostics
-        .shadow_map
-        .as_deref()
-        .map(|map| format!("{}²", map.size))
-        .unwrap_or_else(|| "Unavailable".to_string());
+    let shadow_description = "Hybrid ground decals · shared radial texture/mesh/material";
 
     let mut instance_count = 0usize;
     let mut vertex_instances = 0usize;
@@ -92,7 +69,7 @@ fn update_panel(
     }
 
     let content = format!(
-        "RENDER CONFIGURATION (INFO)\n         Output: {resolution}\n         Camera MSAA: {msaa}\n         Shadows: {shadow_enabled}/{shadow_lights} lights · {shadow_cascades} cascades · map {shadow_resolution}\n\n         SCENE WORKLOAD\n         Mesh instances: {instance_count}\n         Referenced vertex instances: {vertex_instances}\n\n         Informational only; these values are not adjustable here.\n         Mesh instances are not GPU draw calls."
+        "RENDER CONFIGURATION (INFO)\n         Output: {resolution}\n         Camera MSAA: {msaa}\n         Shadows: {shadow_description}\n\n         SCENE WORKLOAD\n         Mesh instances: {instance_count}\n         Referenced vertex instances: {vertex_instances}\n\n         Informational only; these values are not adjustable here.\n         Mesh instances are not GPU draw calls."
     );
 
     for mut label in &mut diagnostics.labels {
