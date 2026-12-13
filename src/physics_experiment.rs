@@ -495,6 +495,9 @@ fn physics_camera_bundle() -> impl Bundle {
     (
         ExperimentEntity,
         Camera3d::default(),
+        // Match the spatial renderer's single-sample camera so FPS comparisons
+        // do not include Bevy's default 4x MSAA cost in the physics course.
+        Msaa::Off,
         IsDefaultUiCamera,
         // Avoid the default LUT-backed tonemapper in the minimal Android build.
         Tonemapping::Linear,
