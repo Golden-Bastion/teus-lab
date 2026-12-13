@@ -33,7 +33,7 @@
 - [x] Maintain a rolling 3 × 3 render-chunk window with bounded terrain entity residency.
 - [x] Verify camera follow, chunk transitions, and bounded-window recycling on Android; the owner built and installed the change and confirmed it works.
 - [x] Verify grounding, obstacle collision, slopes, steps, and jumping through the physics course and spatial renderer; the owner confirmed the relevant behavior works.
-- [ ] Verify the shadow-caster budget changes on Android and investigate any remaining shadow-enabled GPU out-of-memory failure. The owner reports that the previous build ran the physics course at approximately 5–7 FPS and the spatial renderer still crashed out of memory. The approximately 12 FPS no-shadow spatial result remains acceptable and is not a performance blocker.
+- [x] Verify the shadow-caster budget changes on Android. The owner reports no measurable change: the physics course remains at approximately 5–7 FPS and the shadow-enabled spatial renderer still fails with GPU out of memory. The approximately 12 FPS no-shadow spatial result remains acceptable and is not a performance blocker. The 2026-12-13 log identifies Vulkan device loss as the primary failure; the swapchain-semaphore panic happens during teardown.
 - [x] Show the physics-course device/GPU and runtime physics telemetry layout in the spatial renderer.
 - [x] Report active terrain chunks, mesh geometry counts, and clearly scoped raw geometry-input payload estimates in the spatial diagnostics panel.
 - [x] Replace the fixed 60-frame FPS average with a one-second rolling window and report last-frame and 95th-percentile frame times.
@@ -68,7 +68,10 @@
 - [x] Use one shadow cascade in both the spatial renderer and physics course so their shadow-pass counts are comparable.
 - [x] Reduce the Android directional shadow-map resolution from 1024 × 1024 to 512 × 512, reducing shadow-map texel storage to one quarter of the previous size.
 - [x] Exclude broad terrain surfaces, flat alpha-masked character/table cards, benchmark clutter, and the physics-course floor from shadow casting while preserving shadow reception.
-- [ ] Verify the reduced shadow-caster workload on-device. Record physics-course FPS and whether the spatial renderer still runs out of memory; mesh-allocator diagnostics do not report total GPU memory, and system memory readings are not GPU memory.
+- [x] Verify the reduced shadow-caster workload on-device; the owner confirmed it did not change the observed FPS or OOM failure. Mesh-allocator diagnostics do not report total GPU memory, and system memory readings are not GPU memory.
+- [x] Align the physics-course camera's MSAA setting with the spatial renderer by explicitly disabling MSAA on both cameras, removing the previous 4× versus 1× sampling mismatch from FPS comparisons.
+- [x] Add an opt-in Android GLES renderer build for a controlled comparison against the existing Vulkan default.
+- [ ] Compare shadow-enabled Vulkan and GLES builds on the owner's Galaxy A12. Record backend/driver, physics-course FPS, and whether the spatial renderer reaches the same GPU OOM failure.
 
 ## Constraints
 
