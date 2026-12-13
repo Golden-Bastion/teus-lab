@@ -313,6 +313,12 @@ fn setup(
     let sprite_rotation = Quat::from_rotation_y(PI * 0.25);
     let ground_shadow_assets =
         crate::ground_shadows::create_assets(&mut images, &mut meshes, &mut materials);
+    let tree_shadow_image = load_spatial_image(&mut images, "shadows/tree-canopy.png");
+    if let Some(mut image) = images.get_mut(&tree_shadow_image) {
+        image.sampler = ImageSampler::linear();
+    }
+    let tree_shadow_material =
+        crate::ground_shadows::create_authored_material(&mut materials, tree_shadow_image, 0.68);
 
     commands.spawn(spatial_camera_bundle(camera_target));
 
@@ -453,11 +459,15 @@ fn setup(
     // A simple canopy/trunk proxy exercises actual 3D geometry and shadows
     // alongside the existing sprite assets; it is not a production game asset.
     let tree_ground = terrain_world_position(Vec2::new(12.5, 4.0));
-    crate::ground_shadows::spawn_static(
+    crate::ground_shadows::spawn_authored_static(
         &mut commands,
         &ground_shadow_assets,
+        tree_shadow_material,
         tree_ground,
-        Vec2::new(0.78, 0.68),
+        crate::ground_shadows::GroundShadowProfile::authored_silhouette(
+            Vec2::new(1.9, 1.65),
+            Vec2::new(0.18, 0.12),
+        ),
     );
     #[cfg(feature = "physics-rapier")]
     commands.spawn((

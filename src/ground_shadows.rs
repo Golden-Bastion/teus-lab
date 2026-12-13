@@ -1,8 +1,8 @@
 //! Lightweight ground-space shadows for the spatial renderer.
 //!
-//! Every decal shares one radial texture, one plane mesh, and one material.
-//! Shadow entities are ordinary experiment entities and are cleaned up with
-//! the scene when the experiment exits.
+//! Blob/contact shadows share one radial texture, plane mesh, and material.
+//! Authored silhouettes reuse the same plane mesh and share a material per
+//! authored texture/profile. Shadow entities are cleaned up with the scene.
 
 use bevy::image::ImageSampler;
 use bevy::prelude::*;
@@ -15,15 +15,63 @@ const SHADOW_PLANE_Y_OFFSET: f32 = 0.015;
 
 pub(crate) struct GroundShadowAssets {
     mesh: Handle<Mesh>,
-    material: Handle<StandardMaterial>,
+    blob_material: Handle<StandardMaterial>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum GroundShadowRepresentation {
+    Contact,
+    Blob,
+    AuthoredSilhouette,
+}
+
+/// Renderer-independent description of the shadow a world object requests.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct GroundShadowProfile {
+    pub(crate) representation: GroundShadowRepresentation,
+    pub(crate) footprint: Vec2,
+    pub(crate) ground_offset: f32,
+    pub(crate) light_offset: Vec2,
+    pub(crate) elevation_expansion: f32,
+}
+
+impl GroundShadowProfile {
+    pub(crate) fn contact(footprint: Vec2) -> Self {
+        Self {
+            representation: GroundShadowRepresentation::Contact,
+            footprint,
+            ground_offset: 0.0,
+            light_offset: Vec2::ZERO,
+            elevation_expansion: 0.0,
+        }
+    }
+
+    pub(crate) fn blob(footprint: Vec2) -> Self {
+        Self {
+            representation: GroundShadowRepresentation::Blob,
+            footprint,
+            ground_offset: 0.0,
+            light_offset: Vec2::ZERO,
+            elevation_expansion: 0.2,
+        }
+    }
+
+    pub(crate) fn authored_silhouette(footprint: Vec2, light_offset: Vec2) -> Self {
+        Self {
+            representation: GroundShadowRepresentation::AuthoredSilhouette,
+            footprint,
+            ground_offset: 0.0,
+            light_offset,
+            elevation_expansion: 0.0,
+        }
+    }
 }
 
 #[derive(Component)]
 pub(crate) struct GroundShadow {
     target: Option<Entity>,
     fixed_ground_y: Option<f32>,
-    ground_offset: f32,
-    radius: Vec2,
+    profile: GroundShadowProfile,
 }
 
 pub(crate) fn create_assets(
@@ -58,7 +106,7 @@ pub(crate) fn create_assets(
     image.sampler = ImageSampler::linear();
     let texture = images.add(image);
 
-    let material = materials.add(StandardMaterial {
+    let blob_material = materials.add(StandardMaterial {
         base_color: Color::srgba(0.025, 0.022, 0.018, 0.72),
         base_color_texture: Some(texture),
         alpha_mode: AlphaMode::Blend,
@@ -68,28 +116,76 @@ pub(crate) fn create_assets(
     });
     let mesh = meshes.add(Plane3d::default().mesh().size(1.0, 1.0));
 
-    GroundShadowAssets { mesh, material }
+    GroundShadowAssets {
+        mesh,
+        blob_material,
+    }
+}
+
+/// Create one reusable material for an authored silhouette texture.
+///
+/// Call once per distinct silhouette texture/opacity profile, then reuse the
+/// returned handle for every instance using that authored asset.
+pub(crate) fn create_authored_material(
+    materials: &mut Assets<StandardMaterial>,
+    texture: Handle<Image>,
+    opacity: f32,
+) -> Handle<StandardMaterial> {
+    materials.add(StandardMaterial {
+        base_color: Color::srgba(0.025, 0.022, 0.018, opacity.clamp(0.0, 1.0)),
+        base_color_texture: Some(texture),
+        alpha_mode: AlphaMode::Blend,
+        unlit: true,
+        cull_mode: None,
+        ..default()
+    })
 }
 
 pub(crate) fn spawn_static(
     commands: &mut Commands,
     assets: &GroundShadowAssets,
     ground_position: Vec3,
-    radius: Vec2,
+    footprint: Vec2,
 ) {
+    spawn_static_with_material(
+        commands,
+        assets,
+        assets.blob_material.clone(),
+        ground_position,
+        GroundShadowProfile::contact(footprint),
+    );
+}
+
+pub(crate) fn spawn_authored_static(
+    commands: &mut Commands,
+    assets: &GroundShadowAssets,
+    material: Handle<StandardMaterial>,
+    ground_position: Vec3,
+    profile: GroundShadowProfile,
+) {
+    spawn_static_with_material(commands, assets, material, ground_position, profile);
+}
+
+fn spawn_static_with_material(
+    commands: &mut Commands,
+    assets: &GroundShadowAssets,
+    material: Handle<StandardMaterial>,
+    ground_position: Vec3,
+    profile: GroundShadowProfile,
+) {
+    let offset = Vec3::new(profile.light_offset.x, 0.0, profile.light_offset.y);
     commands.spawn((
         ExperimentEntity,
         GroundShadow {
             target: None,
             fixed_ground_y: Some(ground_position.y),
-            ground_offset: 0.0,
-            radius,
+            profile,
         },
         Mesh3d(assets.mesh.clone()),
-        MeshMaterial3d(assets.material.clone()),
+        MeshMaterial3d(material),
         Transform {
-            translation: ground_position + Vec3::Y * SHADOW_PLANE_Y_OFFSET,
-            scale: Vec3::new(radius.x, 1.0, radius.y),
+            translation: ground_position + offset + Vec3::Y * SHADOW_PLANE_Y_OFFSET,
+            scale: Vec3::new(profile.footprint.x, 1.0, profile.footprint.y),
             ..default()
         },
     ));
@@ -101,19 +197,20 @@ pub(crate) fn spawn_following(
     target: Entity,
     fixed_ground_y: Option<f32>,
     ground_offset: f32,
-    radius: Vec2,
+    footprint: Vec2,
 ) {
+    let mut profile = GroundShadowProfile::blob(footprint);
+    profile.ground_offset = ground_offset;
     commands.spawn((
         ExperimentEntity,
         GroundShadow {
             target: Some(target),
             fixed_ground_y,
-            ground_offset,
-            radius,
+            profile,
         },
         Mesh3d(assets.mesh.clone()),
-        MeshMaterial3d(assets.material.clone()),
-        Transform::from_scale(Vec3::new(radius.x, 1.0, radius.y)),
+        MeshMaterial3d(assets.blob_material.clone()),
+        Transform::from_scale(Vec3::new(footprint.x, 1.0, footprint.y)),
     ));
 }
 
@@ -131,17 +228,29 @@ pub(crate) fn update_ground_shadows(
         let anchor = target.translation;
         let ground_y = shadow.fixed_ground_y.unwrap_or(anchor.y);
         let elevation = if shadow.fixed_ground_y.is_some() {
-            (anchor.y - ground_y - shadow.ground_offset).max(0.0)
+            (anchor.y - ground_y - shadow.profile.ground_offset).max(0.0)
         } else {
             0.0
         };
-        let expansion = 1.0 + elevation * 0.2;
+        let expansion = match shadow.profile.representation {
+            GroundShadowRepresentation::Contact
+            | GroundShadowRepresentation::AuthoredSilhouette => 1.0,
+            GroundShadowRepresentation::Blob => {
+                1.0 + elevation * shadow.profile.elevation_expansion
+            }
+        };
+        let offset = Vec3::new(
+            shadow.profile.light_offset.x,
+            0.0,
+            shadow.profile.light_offset.y,
+        );
 
-        transform.translation = Vec3::new(anchor.x, ground_y + SHADOW_PLANE_Y_OFFSET, anchor.z);
+        transform.translation =
+            Vec3::new(anchor.x, ground_y + SHADOW_PLANE_Y_OFFSET, anchor.z) + offset;
         transform.scale = Vec3::new(
-            shadow.radius.x * expansion,
+            shadow.profile.footprint.x * expansion,
             1.0,
-            shadow.radius.y * expansion,
+            shadow.profile.footprint.y * expansion,
         );
     }
 }

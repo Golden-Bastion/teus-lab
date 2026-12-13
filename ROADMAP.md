@@ -33,7 +33,7 @@
 - [x] Maintain a rolling 3 × 3 render-chunk window with bounded terrain entity residency.
 - [x] Verify camera follow, chunk transitions, and bounded-window recycling on Android; the owner built and installed the change and confirmed it works.
 - [x] Verify grounding, obstacle collision, slopes, steps, and jumping through the physics course and spatial renderer; the owner confirmed the relevant behavior works.
-- [ ] Verify the shadow-caster budget changes on Android and investigate any remaining shadow-enabled GPU out-of-memory failure. The owner reports that the previous build ran the physics course at approximately 5–7 FPS and the spatial renderer still crashed out of memory. The approximately 12 FPS no-shadow spatial result remains acceptable and is not a performance blocker.
+- [x] Replace the spatial renderer's directional shadow-map path with shared ground decals; the owner built and tested all scenarios on Android and confirmed that the scenarios no longer crash.
 - [x] Show the physics-course device/GPU and runtime physics telemetry layout in the spatial renderer.
 - [x] Report active terrain chunks, mesh geometry counts, and clearly scoped raw geometry-input payload estimates in the spatial diagnostics panel.
 - [x] Replace the fixed 60-frame FPS average with a one-second rolling window and report last-frame and 95th-percentile frame times.
@@ -51,7 +51,10 @@
 
 ## Hybrid ground-shadow architecture
 
-- [x] Replace the default spatial shadow-map path with shared procedural ground decals using one generated radial texture, plane mesh, and material; moving actor/player decals follow ground-space anchors and static tree/table/wall contact decals reuse the same assets. Android performance and visual quality remain unverified.
+- [x] Replace the default spatial shadow-map path with shared procedural ground decals using one generated radial texture, plane mesh, and material; moving actor/player decals follow ground-space anchors and static contact decals reuse those assets.
+- [x] Verify the hybrid shadow path on Android across all scenarios; the owner reports that the tested scenarios no longer crash.
+- [x] Add renderer-independent shadow profiles and reusable authored silhouette assets for static props.
+- [ ] Develop a separate baked-lighting content workflow for static terrain and architecture.
 
 ## Next
 
@@ -69,10 +72,8 @@
 - [x] Verify process/memory, render timing, scenario cycling, deterministic load, and terrain-rebuild diagnostics on Android; the owner confirmed the profilers and diagnostics are working.
 - [x] Verify the replacement diagnostics-panel touch scrolling on Android; the owner confirmed it works.
 - [ ] Verify diagnostics-panel mouse-wheel scrolling on desktop.
-- [x] Use one shadow cascade in both the spatial renderer and physics course so their shadow-pass counts are comparable.
-- [x] Reduce the Android directional shadow-map resolution from 1024 × 1024 to 512 × 512, reducing shadow-map texel storage to one quarter of the previous size.
-- [x] Exclude broad terrain surfaces, flat alpha-masked character/table cards, benchmark clutter, and the physics-course floor from shadow casting while preserving shadow reception.
-- [ ] Verify the reduced shadow-caster workload on-device. Record physics-course FPS and whether the spatial renderer still runs out of memory; mesh-allocator diagnostics do not report total GPU memory, and system memory readings are not GPU memory.
+
+
 
 ## Constraints
 
