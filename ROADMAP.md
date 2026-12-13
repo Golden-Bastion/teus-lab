@@ -54,7 +54,7 @@
 - [x] Replace the default spatial shadow-map path with shared procedural ground decals using one generated radial texture, plane mesh, and material; moving actor/player decals follow ground-space anchors and static contact decals reuse those assets.
 - [x] Verify the hybrid shadow path on Android across all scenarios; the owner reports that the tested scenarios no longer crash.
 - [x] Add renderer-independent shadow profiles and reusable authored silhouette assets for static props.
-- [ ] Develop a separate baked-lighting content workflow for static terrain and architecture.
+- [x] Add a baked vertex-lighting workflow for static terrain and architecture, including deterministic terrain occlusion and authored per-surface lighting.
 
 ## Next
 

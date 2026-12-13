@@ -42,7 +42,9 @@ The Lab includes a small tree-canopy silhouette as a reference asset. It is an a
 
 ### Baked environment lighting
 
-Static terrain/building lighting can be baked into terrain textures or authored vertex colours. This requires a separate content workflow that defines light direction, occlusion authoring, asset validation, and runtime blending. It is deliberately not simulated by the current decal implementation.
+Static terrain and architectural meshes use precomputed vertex colours as a lightweight baked-lighting representation. The Lab's procedural terrain computes deterministic directional illumination and a small heightfield-horizon occlusion estimate while generating each chunk mesh. Static architectural surfaces receive authored world-facing lighting values when their meshes are created. These colours are stored in the mesh and rendered through unlit materials, so they do not depend on a per-frame lighting or shadow-map pass.
+
+This is a content-generation workflow, not a general-purpose lightmap baker. It is appropriate for static geometry with known lighting and must be regenerated when the baked light direction, geometry, or occlusion assumptions change. Dynamic actors and props remain on their normal material path. See [Baked environment lighting](BAKED-LIGHTING.md) for the profile, authoring rules, and limitations.
 
 ### Optional real-time shadows
 

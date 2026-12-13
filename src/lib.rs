@@ -1,3 +1,4 @@
+mod baked_lighting;
 mod diagnostics;
 mod ground_shadows;
 mod lab;
