@@ -953,14 +953,22 @@ fn terrain_vertex_occlusion(world_x: f32, world_z: f32, height: f32) -> f32 {
     // Deterministic eight-sample horizon estimate; nearby higher terrain
     // darkens shallow depressions without a screen-space pass.
     let offsets = [
-        Vec2::new(1.0, 0.0), Vec2::new(-1.0, 0.0),
-        Vec2::new(0.0, 1.0), Vec2::new(0.0, -1.0),
-        Vec2::new(0.707, 0.707), Vec2::new(-0.707, 0.707),
-        Vec2::new(0.707, -0.707), Vec2::new(-0.707, -0.707),
+        Vec2::new(1.0, 0.0),
+        Vec2::new(-1.0, 0.0),
+        Vec2::new(0.0, 1.0),
+        Vec2::new(0.0, -1.0),
+        Vec2::new(0.707, 0.707),
+        Vec2::new(-0.707, 0.707),
+        Vec2::new(0.707, -0.707),
+        Vec2::new(-0.707, -0.707),
     ];
-    let raised_neighbourhood = offsets.iter()
-        .map(|offset| (test_terrain_height(world_x + offset.x, world_z + offset.y) - height).max(0.0))
-        .sum::<f32>() / offsets.len() as f32;
+    let raised_neighbourhood = offsets
+        .iter()
+        .map(|offset| {
+            (test_terrain_height(world_x + offset.x, world_z + offset.y) - height).max(0.0)
+        })
+        .sum::<f32>()
+        / offsets.len() as f32;
     (raised_neighbourhood * 1.4).clamp(0.0, 0.32)
 }
 

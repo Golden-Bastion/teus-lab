@@ -19,7 +19,10 @@ pub(crate) const SPATIAL_BAKED_LIGHTING: BakedLightingProfile = BakedLightingPro
 
 impl BakedLightingProfile {
     pub(crate) fn illuminate(self, normal: Vec3, occlusion: f32) -> [f32; 4] {
-        let diffuse = normal.normalize().dot(self.light_direction.normalize()).max(0.0);
+        let diffuse = normal
+            .normalize()
+            .dot(self.light_direction.normalize())
+            .max(0.0);
         let ambient_direct = self.ambient + self.direct * diffuse;
         let visibility = 1.0 - occlusion.clamp(0.0, 1.0) * self.occlusion_strength;
         let value = (ambient_direct * visibility).clamp(0.0, 1.0);
@@ -44,7 +47,8 @@ pub(crate) fn bake_mesh_normals(mesh: &mut Mesh, occlusion: f32) {
         warn!("Skipping baked lighting for a mesh without Float32x3 normals");
         return;
     };
-    let colors = normals.iter()
+    let colors = normals
+        .iter()
         .map(|normal| vertex_color(Vec3::from_array(*normal), occlusion))
         .collect::<Vec<_>>();
     mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, colors);
