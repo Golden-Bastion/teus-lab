@@ -57,8 +57,7 @@ fn update_panel(
         .map(|value| format!("{value:?}"))
         .unwrap_or_else(|_| "Unavailable".to_string());
 
-    let shadow_description =
-        "Hybrid ground shadows · shared radial decals + authored silhouettes";
+    let shadow_description = "Hybrid ground shadows · shared radial decals + authored silhouettes";
 
     let mut instance_count = 0usize;
     let mut vertex_instances = 0usize;
