@@ -10,6 +10,11 @@ use bevy::image::ImagePlugin;
 use bevy::log::LogPlugin;
 use bevy::prelude::*;
 use bevy::render::diagnostic::{MeshAllocatorDiagnosticPlugin, RenderDiagnosticsPlugin};
+#[cfg(all(target_os = "android", feature = "android-gles"))]
+use bevy::render::{
+    settings::{Backends, WgpuSettings},
+    RenderPlugin,
+};
 
 pub fn run() {
     let crashview_config = crashview::Config::new("TEUS Lab", env!("CARGO_PKG_VERSION"));
@@ -24,6 +29,15 @@ pub fn run() {
             custom_layer: |_| Some(Box::new(crashview::log_layer())),
             ..default()
         });
+    #[cfg(all(target_os = "android", feature = "android-gles"))]
+    let default_plugins = default_plugins.set(RenderPlugin {
+        render_creation: WgpuSettings {
+            backends: Some(Backends::GL),
+            ..default()
+        }
+        .into(),
+        ..default()
+    });
     #[cfg(not(target_os = "android"))]
     let default_plugins = default_plugins.set(WindowPlugin {
         primary_window: Some(Window {
