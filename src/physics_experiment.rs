@@ -6,6 +6,9 @@
 use bevy::prelude::*;
 
 #[cfg(feature = "physics-rapier")]
+use bevy::light::NotShadowCaster;
+
+#[cfg(feature = "physics-rapier")]
 use bevy::{
     input::{keyboard::KeyCode, InputSystems},
     ui::{Pressed, UiSystems},
@@ -544,6 +547,8 @@ fn setup_course(
         Name::new("Physics course floor"),
         Mesh3d(meshes.add(Cuboid::new(18.0, 0.16, 18.0))),
         MeshMaterial3d(floor_material),
+        // The flat course floor receives shadows but does not need to cast them.
+        NotShadowCaster,
         Transform::from_xyz(0.0, -0.08, 0.0),
     ));
 

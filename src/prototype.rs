@@ -13,7 +13,9 @@ use std::time::Instant;
 use bevy::asset::RenderAssetUsages;
 use bevy::core_pipeline::tonemapping::Tonemapping;
 use bevy::image::{CompressedImageFormats, ImageSampler, ImageType};
-use bevy::light::{CascadeShadowConfig, CascadeShadowConfigBuilder, DirectionalLightShadowMap};
+use bevy::light::{
+    CascadeShadowConfig, CascadeShadowConfigBuilder, DirectionalLightShadowMap, NotShadowCaster,
+};
 use bevy::mesh::{Indices, PrimitiveTopology};
 use bevy::prelude::*;
 
@@ -442,6 +444,8 @@ fn setup(
         ExperimentEntity,
         Mesh3d(table_mesh),
         MeshMaterial3d(table_material),
+        // The billboard-like prop plane should not project a large rectangular shadow.
+        NotShadowCaster,
         Transform::from_translation(table_ground).with_rotation(sprite_rotation),
     ));
     // The collision footprint is intentionally smaller than the wide
@@ -509,6 +513,8 @@ fn setup(
         ExperimentEntity,
         Mesh3d(atlas_frames.east[0].clone()),
         MeshMaterial3d(player_material.clone()),
+        // Flat, alpha-masked character cards add little useful shadow detail.
+        NotShadowCaster,
         AnimatedActor {
             east_frames: atlas_frames.east.clone(),
             west_frames: atlas_frames.west.clone(),
@@ -563,6 +569,9 @@ fn spawn_mesh_reuse_benchmark(
             commands.spawn((
                 ExperimentEntity,
                 SpatialBenchmarkProp,
+                // Benchmark clutter remains visible and receives shadows, but does not
+                // multiply shadow-pass work with dozens of tiny casters.
+                NotShadowCaster,
                 Mesh3d(mesh),
                 MeshMaterial3d(material.clone()),
                 Transform::from_translation(ground + Vec3::Y * 0.11),
@@ -757,6 +766,9 @@ fn spawn_terrain_chunk(
             Name::new("Reusable 16 m terrain mesh slot"),
             Mesh3d(meshes.add(build_test_heightfield(&geometry))),
             MeshMaterial3d(material.clone()),
+            // Terrain remains a shadow receiver; its broad heightfield surface
+            // does not need to be rendered again into the directional shadow map.
+            NotShadowCaster,
             Transform::from_translation(chunk_translation),
         ))
         .id();
@@ -1088,6 +1100,8 @@ fn spawn_spatial_character(
         parent.spawn((
             Mesh3d(east_frames[0].clone()),
             MeshMaterial3d(material),
+            // Keep the animated alpha-masked player card out of the shadow pass.
+            NotShadowCaster,
             SpatialCharacterVisual {
                 east_frames,
                 west_frames,

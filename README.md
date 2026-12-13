@@ -30,7 +30,7 @@ Terrain residency is bounded to nine render chunks and one connected collision m
 
 Its images are local copies under `data/assets/spatial/`; the image loader does not import TEUS code.
 
-The prototype uses one directional shadow-casting light, one cascade, and a 36-world-unit maximum shadow distance. The Android shadow map is now 512 × 512 (down from 1024 × 1024); desktop remains 2048 × 2048. The physics course now uses the same one-cascade budget instead of Bevy's default cascade configuration. The `no-shadow-maps` build feature remains available, and L toggles shadows at runtime in the spatial renderer.
+The prototype uses one directional shadow-casting light, one cascade, and a 36-world-unit maximum shadow distance. The Android shadow map is 512 × 512; desktop remains 2048 × 2048. Shadow casting is restricted to geometry that contributes useful silhouettes: terrain and flat alpha-masked character/table cards remain shadow receivers but do not enter the shadow pass, and the repeatable prop-load clutter does not cast shadows. The physics course floor is likewise receiver-only; its ramps, obstacles, and moving test bodies still cast shadows. The `no-shadow-maps` build feature remains available, and L toggles shadows at runtime in the spatial renderer.
 
 The owner reports that the shadow-enabled physics course runs without crashing but averages approximately 5–7 FPS. The shadow-enabled spatial renderer still crashes with an out-of-memory failure. The new 512 × 512 Android map and shared one-cascade configuration are mitigation changes awaiting device verification; they do not establish that the OOM allocation has been isolated.
 
